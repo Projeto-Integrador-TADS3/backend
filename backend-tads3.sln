@@ -4,6 +4,8 @@ VisualStudioVersion = 17.5.2.0
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "backend-tads3", "backend-tads3.csproj", "{78641190-77E7-163F-223E-9A05AAA606A6}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "backend-tads3.Tests", "backend-tads3.Tests/backend-tads3.Tests.csproj", "{C3D29D2D-1A6A-4B3D-A9A5-8D1D76B8A9D1}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -14,6 +16,10 @@ Global
 		{78641190-77E7-163F-223E-9A05AAA606A6}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{78641190-77E7-163F-223E-9A05AAA606A6}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{78641190-77E7-163F-223E-9A05AAA606A6}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C3D29D2D-1A6A-4B3D-A9A5-8D1D76B8A9D1}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C3D29D2D-1A6A-4B3D-A9A5-8D1D76B8A9D1}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C3D29D2D-1A6A-4B3D-A9A5-8D1D76B8A9D1}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C3D29D2D-1A6A-4B3D-A9A5-8D1D76B8A9D1}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

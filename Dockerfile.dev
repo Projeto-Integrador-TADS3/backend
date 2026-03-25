@@ -1,0 +1,16 @@
+# Development Dockerfile: uses SDK and runs dotnet watch
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS dev
+WORKDIR /app
+
+# Copy only project file for faster restore
+COPY ["backend-tads3.csproj", "./"]
+RUN dotnet restore "backend-tads3.csproj"
+
+# Copy everything (will be overridden by a bind mount in compose)
+COPY . .
+
+ENV ASPNETCORE_URLS=http://+:80
+ENV DOTNET_USE_POLLING_FILE_WATCHER=1
+
+# Use dotnet watch for fast development iterations
+ENTRYPOINT ["dotnet", "watch", "run", "--project", "backend-tads3.csproj", "--urls", "http://+:80"]

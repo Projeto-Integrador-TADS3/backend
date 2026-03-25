@@ -8,6 +8,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Remove="backend-tads3.Tests/**/*.cs" />
+    <None Remove="backend-tads3.Tests/**/*.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Web e API -->
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="8.0.24" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
