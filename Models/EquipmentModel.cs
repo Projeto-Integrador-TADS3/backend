@@ -1,0 +1,91 @@
+namespace Models;
+
+public class EquipmentModel : BaseModel
+{
+    public string Name { get; private set; } = string.Empty;
+    public Guid ManufacturerId { get; private set; }
+    public ManufacturerModel? Manufacturer { get; private set; }
+    public string Model { get; private set; } = string.Empty;
+    public string Requirement { get; private set; } = string.Empty;
+    public string Scope { get; private set; } = string.Empty;
+    public bool IsActive { get; private set; } = true;
+
+    public ICollection<ServiceModel> Services { get; private set; } = new List<ServiceModel>();
+
+    public EquipmentModel(string name, Guid manufacturerId, string model, string requirement, string scope, bool isActive = true)
+    {
+        SetName(name);
+        SetManufacturerId(manufacturerId);
+        SetModel(model);
+        SetRequirement(requirement);
+        SetScope(scope);
+        IsActive = isActive;
+    }
+
+    private EquipmentModel()
+    {
+    }
+
+    public void UpdateDetails(string name, Guid manufacturerId, string model, string requirement, string scope)
+    {
+        SetName(name);
+        SetManufacturerId(manufacturerId);
+        SetModel(model);
+        SetRequirement(requirement);
+        SetScope(scope);
+        Touch();
+    }
+
+    public void Activate()
+    {
+        IsActive = true;
+        Touch();
+    }
+
+    public void Deactivate()
+    {
+        IsActive = false;
+        Touch();
+    }
+
+    private void SetName(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        Name = name.Trim();
+    }
+
+    private void SetManufacturerId(Guid manufacturerId)
+    {
+        if (manufacturerId == Guid.Empty)
+        {
+            throw new ArgumentException("Manufacturer is required.", nameof(manufacturerId));
+        }
+
+        ManufacturerId = manufacturerId;
+    }
+
+    private void SetModel(string model)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(model);
+        Model = model.Trim();
+    }
+
+    private void SetRequirement(string requirement)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(requirement);
+
+        var normalizedRequirement = requirement.Trim();
+        if (normalizedRequirement.Length > 40)
+        {
+            throw new ArgumentException("Requirement must not exceed 40 characters.", nameof(requirement));
+        }
+
+        Requirement = normalizedRequirement;
+    }
+
+    private void SetScope(string scope)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(scope);
+        Scope = scope.Trim();
+    }
+}
