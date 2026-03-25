@@ -1,0 +1,52 @@
+namespace Data.Configurations;
+
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Models;
+
+public class EquipmentModelConfiguration : IEntityTypeConfiguration<EquipmentModel>
+{
+    public void Configure(EntityTypeBuilder<EquipmentModel> builder)
+    {
+        builder.ToTable("Equipments");
+
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
+
+        builder.Property(x => x.Name)
+            .IsRequired()
+            .HasMaxLength(120);
+
+        builder.Property(x => x.ManufacturerId)
+            .IsRequired();
+
+        builder.Property(x => x.Model)
+            .IsRequired()
+            .HasMaxLength(120);
+
+        builder.Property(x => x.Requirement)
+            .IsRequired()
+            .HasMaxLength(40);
+
+        builder.Property(x => x.Scope)
+            .IsRequired()
+            .HasColumnType("longtext");
+
+        builder.Property(x => x.IsActive)
+            .IsRequired()
+            .HasDefaultValue(true);
+
+        builder.HasIndex(x => x.ManufacturerId);
+
+        builder.HasMany(x => x.Services)
+            .WithOne(x => x.Equipment)
+            .HasForeignKey(x => x.EquipmentId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Property(x => x.CreatedAt)
+            .IsRequired();
+
+        builder.Property(x => x.UpdatedAt)
+            .IsRequired(false);
+    }
+}

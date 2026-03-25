@@ -1,0 +1,48 @@
+namespace Data.Configurations;
+
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+using Models;
+
+public class ServiceModelConfiguration : IEntityTypeConfiguration<ServiceModel>
+{
+    public void Configure(EntityTypeBuilder<ServiceModel> builder)
+    {
+        builder.ToTable("Services");
+
+        builder.HasKey(x => x.Id);
+        builder.Property(x => x.Id).ValueGeneratedNever();
+
+        builder.Property(x => x.EquipmentId)
+            .IsRequired();
+
+        builder.Property(x => x.Description)
+            .IsRequired()
+            .HasMaxLength(255);
+
+        builder.Property(x => x.Price)
+            .IsRequired()
+            .HasPrecision(18, 2);
+
+        builder.Property(x => x.DeadlineDays)
+            .IsRequired();
+
+        builder.Property(x => x.Type)
+            .IsRequired()
+            .HasConversion<string>()
+            .HasMaxLength(20);
+
+        builder.HasIndex(x => x.EquipmentId);
+
+        builder.HasMany(x => x.ProposalServices)
+            .WithOne(x => x.Service)
+            .HasForeignKey(x => x.ServiceId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Property(x => x.CreatedAt)
+            .IsRequired();
+
+        builder.Property(x => x.UpdatedAt)
+            .IsRequired(false);
+    }
+}
