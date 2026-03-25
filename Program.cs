@@ -1,6 +1,7 @@
 using Data;
 using Microsoft.EntityFrameworkCore;
 using MediatR;
+using Pomelo.EntityFrameworkCore.MySql.Infrastructure;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -12,7 +13,10 @@ var connectionString = builder.Configuration.GetConnectionString("DefaultConnect
     ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found.");
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseMySql(connectionString, ServerVersion.AutoDetect(connectionString)));
+    options.UseMySql(connectionString, new MySqlServerVersion(new Version(8, 0, 41)), mySqlOptions =>
+    {
+        mySqlOptions.EnableRetryOnFailure();
+    }));
 
 builder.Services.AddMediatR(typeof(Program).Assembly);
 
@@ -31,7 +35,29 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-    await context.Database.MigrateAsync();
+
+    var maxRetries = 10;
+    var delay = TimeSpan.FromSeconds(3);
+    for (int attempt = 1; attempt <= maxRetries; attempt++)
+    {
+        try
+        {
+            await context.Database.MigrateAsync();
+            break;
+        }
+        catch (Exception ex)
+        {
+            var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+            logger.LogWarning(ex, "Attempt {Attempt} - could not apply migrations yet, retrying in {Delay}s", attempt, delay.TotalSeconds);
+            if (attempt == maxRetries)
+            {
+                logger.LogError(ex, "Could not apply migrations after {MaxRetries} attempts", maxRetries);
+                throw;
+            }
+            await Task.Delay(delay);
+            delay = delay * 2; 
+        }
+    }
 }
 
 if (app.Environment.IsDevelopment())
@@ -40,7 +66,10 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
 app.UseCors("AllowAll");
 app.UseAuthorization();
 app.MapControllers();

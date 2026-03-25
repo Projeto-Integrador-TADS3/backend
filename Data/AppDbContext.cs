@@ -9,7 +9,13 @@ public class AppDbContext : DbContext
     {
     }
 
-    public DbSet<UserModel> User => Set<UserModel>();
+    public DbSet<UserModel> Users => Set<UserModel>();
+    public DbSet<ClientModel> Clients => Set<ClientModel>();
+    public DbSet<ManufacturerModel> Manufacturers => Set<ManufacturerModel>();
+    public DbSet<EquipmentModel> Equipments => Set<EquipmentModel>();
+    public DbSet<ServiceModel> Services => Set<ServiceModel>();
+    public DbSet<ProposalModel> Proposals => Set<ProposalModel>();
+    public DbSet<ProposalServiceModel> ProposalServices => Set<ProposalServiceModel>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
