@@ -10,6 +10,7 @@ public class UserModel : BaseModel
     public UserRole Role { get; private set; }
 
     public ICollection<ProposalModel> Proposals { get; private set; } = new List<ProposalModel>();
+    public ICollection<RefreshToken> RefreshTokens { get; private set; } = new List<RefreshToken>();
 
     public UserModel(string name, string email, string passwordHash, UserRole role)
     {
