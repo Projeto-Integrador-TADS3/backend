@@ -132,29 +132,37 @@ using (var scope = app.Services.CreateScope())
 {
     var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-    var maxRetries = 10;
-    var delay = TimeSpan.FromSeconds(3);
-    for (int attempt = 1; attempt <= maxRetries; attempt++)
+    // Only attempt relational migrations when running with a relational provider
+    var providerName = context.Database.ProviderName ?? string.Empty;
+    var isRelationalProvider = providerName.Contains("mysql", StringComparison.OrdinalIgnoreCase)
+                            || providerName.Contains("microsoft.entityframeworkcore.sqlserver", StringComparison.OrdinalIgnoreCase)
+                            || providerName.Contains("postgresql", StringComparison.OrdinalIgnoreCase)
+                            || providerName.Contains("npgsql", StringComparison.OrdinalIgnoreCase)
+                            || providerName.Contains("pomelo", StringComparison.OrdinalIgnoreCase);
+
+    if (isRelationalProvider)
     {
-        try
+        var maxRetries = 10;
+        var delay = TimeSpan.FromSeconds(3);
+        for (int attempt = 1; attempt <= maxRetries; attempt++)
         {
-            if (context.Database.IsRelational())
+            try
             {
                 await context.Database.MigrateAsync();
+                break;
             }
-            break;
-        }
-        catch (Exception ex)
-        {
-            var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
-            logger.LogWarning(ex, "Attempt {Attempt} - could not apply migrations yet, retrying in {Delay}s", attempt, delay.TotalSeconds);
-            if (attempt == maxRetries)
+            catch (Exception ex)
             {
-                logger.LogError(ex, "Could not apply migrations after {MaxRetries} attempts", maxRetries);
-                throw;
+                var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+                logger.LogWarning(ex, "Attempt {Attempt} - could not apply migrations yet, retrying in {Delay}s", attempt, delay.TotalSeconds);
+                if (attempt == maxRetries)
+                {
+                    logger.LogError(ex, "Could not apply migrations after {MaxRetries} attempts", maxRetries);
+                    throw;
+                }
+                await Task.Delay(delay);
+                delay = delay * 2;
             }
-            await Task.Delay(delay);
-            delay = delay * 2; 
         }
     }
 }
