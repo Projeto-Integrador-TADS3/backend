@@ -138,7 +138,10 @@ using (var scope = app.Services.CreateScope())
     {
         try
         {
-            await context.Database.MigrateAsync();
+            if (context.Database.IsRelational())
+            {
+                await context.Database.MigrateAsync();
+            }
             break;
         }
         catch (Exception ex)
