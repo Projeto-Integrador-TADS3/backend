@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 
 namespace backend_tads3.Data.Migrations
 {
-    [DbContext(typeof(Data.AppDbContext))]
+    [DbContext(typeof(AppDbContext))]
     [Migration("20260428230000_AddCpfToUser")]
     partial class AddCpfToUser
     {
