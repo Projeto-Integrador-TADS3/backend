@@ -65,7 +65,7 @@ public class ProposalsController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize]
+    [Authorize(Roles = "Comercial,Admin")]
     [ProducesResponseType(statusCode:201, type: typeof(ProposalDto))]
     [ProducesResponseType(statusCode:400, type: typeof(ProblemDetails))]
     public async Task<ActionResult<ProposalDto>> Create([FromBody] CreateProposalRequest req)
@@ -131,13 +131,15 @@ public class ProposalsController : ControllerBase
     }
 
     [HttpPost("{id}/approve")]
-    [Authorize]
+    [AllowAnonymous]
     [ProducesResponseType(statusCode:200, type: typeof(ProposalDto))]
     [ProducesResponseType(statusCode:404, type: typeof(ProblemDetails))]
-    public async Task<ActionResult<ProposalDto>> Approve([FromRoute] Guid id)
+    public async Task<ActionResult<ProposalDto>> Approve([FromRoute] Guid id, [FromBody] DTOs.ApproveProposalRequest req)
     {
         var p = await _context.Proposals.Include(x => x.ProposalServices).FirstOrDefaultAsync(x => x.Id == id);
         if (p == null) return NotFound(new { message = "Proposal not found" });
+        if (req == null || req.ClientId == Guid.Empty) return BadRequest(new { message = "ClientId is required" });
+        if (req.ClientId != p.ClientId) return Forbid();
 
         p.MarkAsApproved();
         await _context.SaveChangesAsync();
@@ -156,13 +158,16 @@ public class ProposalsController : ControllerBase
     }
 
     [HttpPost("{id}/reject")]
-    [Authorize]
+    [AllowAnonymous]
     [ProducesResponseType(statusCode:200, type: typeof(ProposalDto))]
     [ProducesResponseType(statusCode:404, type: typeof(ProblemDetails))]
-    public async Task<ActionResult<ProposalDto>> Reject([FromRoute] Guid id)
+    public async Task<ActionResult<ProposalDto>> Reject([FromRoute] Guid id, [FromBody] DTOs.ApproveProposalRequest req)
     {
         var p = await _context.Proposals.Include(x => x.ProposalServices).FirstOrDefaultAsync(x => x.Id == id);
         if (p == null) return NotFound(new { message = "Proposal not found" });
+
+        if (req == null || req.ClientId == Guid.Empty) return BadRequest(new { message = "ClientId is required" });
+        if (req.ClientId != p.ClientId) return Forbid();
 
         p.MarkAsRejected();
         await _context.SaveChangesAsync();
