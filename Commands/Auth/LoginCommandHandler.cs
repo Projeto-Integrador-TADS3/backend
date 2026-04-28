@@ -59,7 +59,8 @@ public class LoginCommandHandler : IRequestHandler<LoginCommand, LoginResponse?>
                 Id = user.Id,
                 Name = user.Name,
                 Email = user.Email,
-                Role = user.Role.ToString()
+                Role = user.Role.ToString(),
+                Cpf = user.Cpf
             }
         };
 
