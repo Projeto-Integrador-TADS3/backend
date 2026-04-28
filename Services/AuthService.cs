@@ -38,7 +38,7 @@ public class AuthService
         ArgumentException.ThrowIfNullOrWhiteSpace(password);
 
         var user = await _context.Users.FirstOrDefaultAsync(u => u.Email == email.ToLower());
-        
+
         if (user == null)
         {
             _logger.LogWarning("Login attempt failed: user '{Email}' not found", email);
@@ -56,6 +56,33 @@ public class AuthService
     }
 
     /// <summary>
+    /// Autentica um engenheiro com CPF e senha
+    /// </summary>
+    public async Task<UserModel?> AuthenticateByCpfAsync(string cpf, string password)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(cpf);
+        ArgumentException.ThrowIfNullOrWhiteSpace(password);
+
+        var cleanCpf = cpf.Trim().Replace(".", "").Replace("-", "");
+        var user = await _context.Users.FirstOrDefaultAsync(u => u.Cpf == cleanCpf);
+
+        if (user == null)
+        {
+            _logger.LogWarning("CPF login attempt failed: user with cpf '{Cpf}' not found", cleanCpf);
+            return null;
+        }
+
+        if (!_passwordHasher.VerifyPassword(password, user.PasswordHash))
+        {
+            _logger.LogWarning("CPF login attempt failed: invalid password for cpf '{Cpf}'", cleanCpf);
+            return null;
+        }
+
+        _logger.LogInformation("User with cpf '{Cpf}' authenticated successfully", cleanCpf);
+        return user;
+    }
+
+    /// <summary>
     /// Registra novo usuário no sistema
     /// </summary>
     /// <param name="name">Nome do usuário</param>
@@ -63,10 +90,11 @@ public class AuthService
     /// <param name="password">Senha em plain text</param>
     /// <param name="role">Role padrão do usuário</param>
     /// <returns>Usuário criado se bem-sucedido, null se email já existe</returns>
-    public async Task<UserModel?> RegisterAsync(string name, string email, string password, Models.Enums.UserRole role)
+    public async Task<UserModel?> RegisterAsync(string name, string email, string cpf, string password, Models.Enums.UserRole role)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(email);
+        ArgumentException.ThrowIfNullOrWhiteSpace(cpf);
         ArgumentException.ThrowIfNullOrWhiteSpace(password);
 
         email = email.ToLower();
@@ -79,6 +107,15 @@ public class AuthService
             return null;
         }
 
+        // Verificar se CPF já existe
+        var cleanCpf = cpf.Trim().Replace(".", "").Replace("-", "");
+        var existingCpf = await _context.Users.FirstOrDefaultAsync(u => u.Cpf == cleanCpf);
+        if (existingCpf != null)
+        {
+            _logger.LogWarning("Registration failed: cpf '{Cpf}' already exists", cleanCpf);
+            return null;
+        }
+
         // Validar senha (mínimo 8 caracteres)
         if (password.Length < 8)
         {
@@ -87,7 +124,7 @@ public class AuthService
         }
 
         var passwordHash = _passwordHasher.HashPassword(password);
-        var newUser = new UserModel(name, email, passwordHash, role);
+        var newUser = new UserModel(name, email, cleanCpf, passwordHash, role);
 
         _context.Users.Add(newUser);
         await _context.SaveChangesAsync();
