@@ -29,7 +29,8 @@ public class UsersController : ControllerBase
             Id = user.Id,
             Name = user.Name,
             Email = user.Email,
-            Role = user.Role.ToString()
+            Role = user.Role.ToString(),
+            Cpf = user.Cpf
         };
 
         return Ok(dto);

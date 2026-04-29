@@ -54,6 +54,35 @@ public class AuthController : ControllerBase
     }
 
     /// <summary>
+    /// Autentica um engenheiro com CPF e senha
+    /// </summary>
+    /// <param name="request">CPF e senha do engenheiro</param>
+    /// <returns>Token JWT, Refresh Token e dados do usuário</returns>
+    /// <response code="200">Login realizado com sucesso</response>
+    /// <response code="400">CPF ou senha inválidos</response>
+    /// <response code="401">Credenciais incorretas</response>
+    [HttpPost("login/cpf")]
+    [ProducesResponseType(statusCode: 200, type: typeof(LoginResponse))]
+    [ProducesResponseType(statusCode: 401, type: typeof(ProblemDetails))]
+    public async Task<ActionResult<LoginResponse>> LoginCpf([FromBody] CpfLoginRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.Cpf) || string.IsNullOrWhiteSpace(request.Password))
+        {
+            return BadRequest(new { message = "CPF e senha são obrigatórios" });
+        }
+
+        var command = new CpfLoginCommand(request.Cpf, request.Password);
+        var result = await _mediator.Send(command);
+
+        if (result == null)
+        {
+            return Unauthorized(new { message = "CPF ou senha inválidos" });
+        }
+
+        return Ok(result);
+    }
+
+    /// <summary>
     /// Renova tokens usando refresh token
     /// </summary>
     [HttpPost("refresh")]
@@ -90,11 +119,12 @@ public class AuthController : ControllerBase
     public async Task<ActionResult<UserAuthDto>> Register([FromBody] RegisterRequest request)
     {
         // Validações básicas
-        if (string.IsNullOrWhiteSpace(request.Name) || 
-            string.IsNullOrWhiteSpace(request.Email) || 
+        if (string.IsNullOrWhiteSpace(request.Name) ||
+            string.IsNullOrWhiteSpace(request.Email) ||
+            string.IsNullOrWhiteSpace(request.Cpf) ||
             string.IsNullOrWhiteSpace(request.Password))
         {
-            return BadRequest(new { message = "Name, email and password are required" });
+            return BadRequest(new { message = "Name, email, CPF and password are required" });
         }
 
         // Validar força da senha
@@ -123,7 +153,7 @@ public class AuthController : ControllerBase
             return BadRequest(new { message = "Invalid email format" });
         }
 
-        var command = new RegisterCommand(request.Name, request.Email, request.Password, UserRole.Engenheiro);
+        var command = new RegisterCommand(request.Name, request.Email, request.Cpf, request.Password, UserRole.Engenheiro);
         var result = await _mediator.Send(command);
 
         if (result == null)

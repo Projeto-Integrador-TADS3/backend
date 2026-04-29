@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Authorization;
 using Data;
 using DTOs;
 using Models;
-using Models.Enums;
+using Microsoft.EntityFrameworkCore;
 
 [ApiController]
 [Route("api/[controller]")]
@@ -19,9 +19,34 @@ public class ServicesController : ControllerBase
         _context = context;
     }
 
+    [HttpGet]
+    [ProducesResponseType(statusCode: 200, type: typeof(IEnumerable<ServiceDto>))]
+    public async Task<ActionResult<IEnumerable<ServiceDto>>> GetAll(
+        [FromQuery] Guid? equipmentId)
+    {
+        var query = _context.Services.AsNoTracking();
+
+        if (equipmentId.HasValue)
+            query = query.Where(s => s.EquipmentId == equipmentId.Value);
+
+        var items = await query.OrderByDescending(s => s.CreatedAt).ToListAsync();
+
+        var dtos = items.Select(svc => new ServiceDto
+        {
+            Id = svc.Id,
+            EquipmentId = svc.EquipmentId,
+            Description = svc.Description,
+            Price = svc.Price,
+            DeadlineDays = svc.DeadlineDays,
+            Type = svc.Type
+        });
+
+        return Ok(dtos);
+    }
+
     [HttpGet("{id}")]
-    [ProducesResponseType(statusCode:200, type: typeof(ServiceDto))]
-    [ProducesResponseType(statusCode:404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 200, type: typeof(ServiceDto))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
     public async Task<ActionResult<ServiceDto>> GetById([FromRoute] Guid id)
     {
         var svc = await _context.Services.FindAsync(id);
@@ -42,8 +67,8 @@ public class ServicesController : ControllerBase
 
     [HttpPost]
     [Authorize]
-    [ProducesResponseType(statusCode:201, type: typeof(ServiceDto))]
-    [ProducesResponseType(statusCode:400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 201, type: typeof(ServiceDto))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
     public async Task<ActionResult<ServiceDto>> Create([FromBody] CreateServiceRequest req)
     {
         try
@@ -70,6 +95,39 @@ public class ServicesController : ControllerBase
             };
 
             return CreatedAtAction(nameof(GetById), new { id = dto.Id }, dto);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpPut("{id}")]
+    [Authorize]
+    [ProducesResponseType(statusCode: 200, type: typeof(ServiceDto))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    public async Task<ActionResult<ServiceDto>> Update([FromRoute] Guid id, [FromBody] UpdateServiceRequest req)
+    {
+        var entity = await _context.Services.FindAsync(id);
+        if (entity == null) return NotFound(new { message = "Service not found" });
+
+        try
+        {
+            entity.UpdateDetails(req.Description, req.Price, req.DeadlineDays, req.Type);
+            await _context.SaveChangesAsync();
+
+            var dto = new ServiceDto
+            {
+                Id = entity.Id,
+                EquipmentId = entity.EquipmentId,
+                Description = entity.Description,
+                Price = entity.Price,
+                DeadlineDays = entity.DeadlineDays,
+                Type = entity.Type
+            };
+
+            return Ok(dto);
         }
         catch (ArgumentException ex)
         {

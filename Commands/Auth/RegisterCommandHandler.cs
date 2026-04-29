@@ -21,8 +21,9 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, UserAuthD
     public async Task<UserAuthDto?> Handle(RegisterCommand request, CancellationToken cancellationToken)
     {
         // Validar entrada
-        if (string.IsNullOrWhiteSpace(request.Name) || 
-            string.IsNullOrWhiteSpace(request.Email) || 
+        if (string.IsNullOrWhiteSpace(request.Name) ||
+            string.IsNullOrWhiteSpace(request.Email) ||
+            string.IsNullOrWhiteSpace(request.Cpf) ||
             string.IsNullOrWhiteSpace(request.Password))
         {
             _logger.LogWarning("Register failed: invalid input data");
@@ -30,7 +31,7 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, UserAuthD
         }
 
         // Registrar usuário
-        var user = await _authService.RegisterAsync(request.Name, request.Email, request.Password, request.Role);
+        var user = await _authService.RegisterAsync(request.Name, request.Email, request.Cpf, request.Password, request.Role);
         
         if (user == null)
         {
@@ -45,7 +46,8 @@ public class RegisterCommandHandler : IRequestHandler<RegisterCommand, UserAuthD
             Id = user.Id,
             Name = user.Name,
             Email = user.Email,
-            Role = user.Role.ToString()
+            Role = user.Role.ToString(),
+            Cpf = user.Cpf
         };
     }
 }

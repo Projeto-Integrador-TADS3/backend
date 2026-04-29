@@ -50,4 +50,9 @@ public class UserAuthDto
     /// Role/perfil do usuário (Admin, Comercial, Engenheiro)
     /// </summary>
     public string Role { get; set; } = string.Empty;
+
+    /// <summary>
+    /// CPF do usuário (apenas dígitos)
+    /// </summary>
+    public string Cpf { get; set; } = string.Empty;
 }
