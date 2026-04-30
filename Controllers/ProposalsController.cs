@@ -37,6 +37,8 @@ public class ProposalsController : ControllerBase
             UserId = p.UserId,
             Status = p.Status,
             TotalPrice = p.TotalPrice,
+            CreatedAt = p.CreatedAt,
+            UpdatedAt = p.UpdatedAt,
             Items = p.ProposalServices.Select(ps => new ProposalServiceDto { ServiceId = ps.ServiceId, PriceAtTime = ps.PriceAtTime }).ToList()
         });
 
@@ -58,6 +60,8 @@ public class ProposalsController : ControllerBase
             UserId = p.UserId,
             Status = p.Status,
             TotalPrice = p.TotalPrice,
+            CreatedAt = p.CreatedAt,
+            UpdatedAt = p.UpdatedAt,
             Items = p.ProposalServices.Select(ps => new ProposalServiceDto { ServiceId = ps.ServiceId, PriceAtTime = ps.PriceAtTime }).ToList()
         };
 
@@ -124,6 +128,8 @@ public class ProposalsController : ControllerBase
             UserId = proposal.UserId,
             Status = proposal.Status,
             TotalPrice = proposal.TotalPrice,
+            CreatedAt = proposal.CreatedAt,
+            UpdatedAt = proposal.UpdatedAt,
             Items = proposal.ProposalServices.Select(ps => new ProposalServiceDto { ServiceId = ps.ServiceId, PriceAtTime = ps.PriceAtTime }).ToList()
         };
 
@@ -151,6 +157,8 @@ public class ProposalsController : ControllerBase
             UserId = p.UserId,
             Status = p.Status,
             TotalPrice = p.TotalPrice,
+            CreatedAt = p.CreatedAt,
+            UpdatedAt = p.UpdatedAt,
             Items = p.ProposalServices.Select(ps => new ProposalServiceDto { ServiceId = ps.ServiceId, PriceAtTime = ps.PriceAtTime }).ToList()
         };
 
@@ -179,9 +187,28 @@ public class ProposalsController : ControllerBase
             UserId = p.UserId,
             Status = p.Status,
             TotalPrice = p.TotalPrice,
+            CreatedAt = p.CreatedAt,
+            UpdatedAt = p.UpdatedAt,
             Items = p.ProposalServices.Select(ps => new ProposalServiceDto { ServiceId = ps.ServiceId, PriceAtTime = ps.PriceAtTime }).ToList()
         };
 
         return Ok(dto);
+    }
+
+    [HttpDelete("{id}")]
+    [Authorize(Roles = "Comercial,Admin")]
+    [ProducesResponseType(statusCode: 204)]
+    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    public async Task<IActionResult> Delete([FromRoute] Guid id)
+    {
+        var proposal = await _context.Proposals
+            .Include(p => p.ProposalServices)
+            .FirstOrDefaultAsync(p => p.Id == id);
+
+        if (proposal == null) return NotFound(new { message = "Proposal not found" });
+
+        _context.Proposals.Remove(proposal);
+        await _context.SaveChangesAsync();
+        return NoContent();
     }
 }

@@ -126,6 +126,9 @@ public class EquipmentController : ControllerBase
         var entity = await _context.Equipments.FindAsync(id);
         if (entity == null) return NotFound(new { message = "Equipment not found" });
 
+        var manufacturer = await _context.Manufacturers.FindAsync(req.ManufacturerId);
+        if (manufacturer == null) return BadRequest(new { message = "Manufacturer not found" });
+
         try
         {
             entity.UpdateDetails(req.Name, req.ManufacturerId, req.Model, req.Requirement, req.Scope);
@@ -181,5 +184,28 @@ public class EquipmentController : ControllerBase
         };
 
         return Ok(dto);
+    }
+
+    [HttpDelete("{id}")]
+    [Authorize]
+    [ProducesResponseType(statusCode: 204)]
+    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    public async Task<IActionResult> Delete([FromRoute] Guid id)
+    {
+        var entity = await _context.Equipments
+            .Include(e => e.Services)
+            .FirstOrDefaultAsync(e => e.Id == id);
+
+        if (entity == null) return NotFound(new { message = "Equipment not found" });
+
+        if (entity.Services.Any())
+        {
+            return BadRequest(new { message = "Cannot delete equipment with existing services" });
+        }
+
+        _context.Equipments.Remove(entity);
+        await _context.SaveChangesAsync();
+        return NoContent();
     }
 }

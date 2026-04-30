@@ -153,7 +153,12 @@ public class AuthController : ControllerBase
             return BadRequest(new { message = "Invalid email format" });
         }
 
-        var command = new RegisterCommand(request.Name, request.Email, request.Cpf, request.Password, UserRole.Engenheiro);
+        if (!Enum.TryParse<UserRole>(request.Role, ignoreCase: true, out var role))
+        {
+            return BadRequest(new { message = "Invalid role. Use Admin, Comercial or Engenheiro" });
+        }
+
+        var command = new RegisterCommand(request.Name, request.Email, request.Cpf, request.Password, role);
         var result = await _mediator.Send(command);
 
         if (result == null)

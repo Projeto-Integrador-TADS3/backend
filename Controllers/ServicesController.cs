@@ -134,4 +134,27 @@ public class ServicesController : ControllerBase
             return BadRequest(new { message = ex.Message });
         }
     }
+
+    [HttpDelete("{id}")]
+    [Authorize]
+    [ProducesResponseType(statusCode: 204)]
+    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    public async Task<IActionResult> Delete([FromRoute] Guid id)
+    {
+        var entity = await _context.Services
+            .Include(s => s.ProposalServices)
+            .FirstOrDefaultAsync(s => s.Id == id);
+
+        if (entity == null) return NotFound(new { message = "Service not found" });
+
+        if (entity.ProposalServices.Any())
+        {
+            return BadRequest(new { message = "Cannot delete service used in proposals" });
+        }
+
+        _context.Services.Remove(entity);
+        await _context.SaveChangesAsync();
+        return NoContent();
+    }
 }
