@@ -10,6 +10,7 @@ public class AppDbContext : DbContext
     }
 
     public DbSet<UserModel> Users => Set<UserModel>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<ClientModel> Clients => Set<ClientModel>();
     public DbSet<ManufacturerModel> Manufacturers => Set<ManufacturerModel>();
     public DbSet<EquipmentModel> Equipments => Set<EquipmentModel>();

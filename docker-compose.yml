@@ -41,18 +41,7 @@ services:
     volumes:
       - ./logs:/app/logs
 
-  migrate:
-    image: mcr.microsoft.com/dotnet/sdk:8.0
-    container_name: backend_tads3_migrate
-    working_dir: /src
-    volumes:
-      - ./:/src
-    networks:
-      - backend-network
-    depends_on:
-      mysql:
-        condition: service_healthy
-    entrypoint: ["bash", "-lc", "dotnet tool install --global dotnet-ef --version 8.* || true; export PATH=\"$PATH:/root/.dotnet/tools\"; dotnet ef database update --project backend-tads3.csproj --connection \"Server=mysql;Port=3306;Database=backend_tads3;User=tads3user;Password=tads3password;CharSet=utf8mb4;\""]
+
 
 volumes:
   mysql_data:

@@ -26,6 +26,13 @@ public class UserModelConfiguration : IEntityTypeConfiguration<UserModel>
         builder.HasIndex(x => x.Email)
             .IsUnique();
 
+        builder.Property(x => x.Cpf)
+            .IsRequired()
+            .HasMaxLength(11);
+
+        builder.HasIndex(x => x.Cpf)
+            .IsUnique();
+
         builder.Property(x => x.PasswordHash)
             .IsRequired()
             .HasMaxLength(255);

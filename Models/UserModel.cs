@@ -1,20 +1,24 @@
 namespace Models;
 
+using System.Linq;
 using Models.Enums;
 
 public class UserModel : BaseModel
 {
     public string Name { get; private set; } = string.Empty;
     public string Email { get; private set; } = string.Empty;
+    public string Cpf { get; private set; } = string.Empty;
     public string PasswordHash { get; private set; } = string.Empty;
     public UserRole Role { get; private set; }
 
     public ICollection<ProposalModel> Proposals { get; private set; } = new List<ProposalModel>();
+    public ICollection<RefreshToken> RefreshTokens { get; private set; } = new List<RefreshToken>();
 
-    public UserModel(string name, string email, string passwordHash, UserRole role)
+    public UserModel(string name, string email, string cpf, string passwordHash, UserRole role)
     {
         SetName(name);
         SetEmail(email);
+        SetCpf(cpf);
         SetPasswordHash(passwordHash);
         SetRole(role);
     }
@@ -27,6 +31,12 @@ public class UserModel : BaseModel
     {
         SetName(name);
         SetEmail(email);
+        Touch();
+    }
+
+    public void UpdateCpf(string cpf)
+    {
+        SetCpf(cpf);
         Touch();
     }
 
@@ -52,6 +62,15 @@ public class UserModel : BaseModel
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(email);
         Email = email.Trim().ToLowerInvariant();
+    }
+
+    private void SetCpf(string cpf)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(cpf);
+        var clean = cpf.Trim().Replace(".", "").Replace("-", "");
+        if (clean.Length != 11 || !clean.All(char.IsDigit))
+            throw new ArgumentException("CPF deve conter 11 dígitos numéricos.", nameof(cpf));
+        Cpf = clean;
     }
 
     private void SetPasswordHash(string passwordHash)

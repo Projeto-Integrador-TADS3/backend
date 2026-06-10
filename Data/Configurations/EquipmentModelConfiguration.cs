@@ -32,6 +32,10 @@ public class EquipmentModelConfiguration : IEntityTypeConfiguration<EquipmentMod
             .IsRequired()
             .HasColumnType("longtext");
 
+        builder.Property(x => x.RiskAnalysis)
+            .IsRequired()
+            .HasColumnType("longtext");
+
         builder.Property(x => x.IsActive)
             .IsRequired()
             .HasDefaultValue(true);

@@ -1,6 +1,0 @@
-@backend_tads3_HostAddress = http://localhost:5275
-
-GET {{backend_tads3_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###

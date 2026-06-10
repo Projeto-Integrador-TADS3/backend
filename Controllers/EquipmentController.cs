@@ -1,0 +1,216 @@
+namespace Controllers;
+
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Authorization;
+using Data;
+using DTOs;
+using Models;
+using Microsoft.EntityFrameworkCore;
+
+[ApiController]
+[Route("api/[controller]")]
+[Produces("application/json")]
+public class EquipmentController : ControllerBase
+{
+    private readonly AppDbContext _context;
+
+    public EquipmentController(AppDbContext context)
+    {
+        _context = context;
+    }
+
+    [HttpGet]
+    [ProducesResponseType(statusCode: 200, type: typeof(IEnumerable<EquipmentDto>))]
+    public async Task<ActionResult<IEnumerable<EquipmentDto>>> GetAll(
+        [FromQuery] string? search,
+        [FromQuery] Guid? manufacturerId,
+        [FromQuery] bool includeInactive = false)
+    {
+        var query = _context.Equipments.AsNoTracking();
+
+        if (!includeInactive)
+            query = query.Where(e => e.IsActive);
+
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var s = search.ToLower();
+            query = query.Where(e => e.Name.ToLower().Contains(s) || e.Model.ToLower().Contains(s));
+        }
+
+        if (manufacturerId.HasValue)
+            query = query.Where(e => e.ManufacturerId == manufacturerId.Value);
+
+        var items = await query.OrderByDescending(e => e.CreatedAt).ToListAsync();
+
+        var dtos = items.Select(eq => new EquipmentDto
+        {
+            Id = eq.Id,
+            Name = eq.Name,
+            ManufacturerId = eq.ManufacturerId,
+            Model = eq.Model,
+            Requirement = eq.Requirement,
+            Scope = eq.Scope,
+            RiskAnalysis = eq.RiskAnalysis,
+            IsActive = eq.IsActive
+        });
+
+        return Ok(dtos);
+    }
+
+    [HttpGet("{id}")]
+    [ProducesResponseType(statusCode: 200, type: typeof(EquipmentDto))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    public async Task<ActionResult<EquipmentDto>> GetById([FromRoute] Guid id)
+    {
+        var eq = await _context.Equipments.FindAsync(id);
+        if (eq == null) return NotFound(new { message = "Equipment not found" });
+
+        var dto = new EquipmentDto
+        {
+            Id = eq.Id,
+            Name = eq.Name,
+            ManufacturerId = eq.ManufacturerId,
+            Model = eq.Model,
+            Requirement = eq.Requirement,
+            Scope = eq.Scope,
+            RiskAnalysis = eq.RiskAnalysis,
+            IsActive = eq.IsActive
+        };
+
+        return Ok(dto);
+    }
+
+    [HttpPost]
+    [Authorize]
+    [ProducesResponseType(statusCode: 201, type: typeof(EquipmentDto))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    public async Task<ActionResult<EquipmentDto>> Create([FromBody] CreateEquipmentRequest req)
+    {
+        try
+        {
+            // validate manufacturer exists
+            var manufacturer = await _context.Manufacturers.FindAsync(req.ManufacturerId);
+            if (manufacturer == null) return BadRequest(new { message = "Manufacturer not found" });
+            // check duplicates (same name, manufacturer, model)
+            var exists = _context.Equipments.Any(e => e.Name == req.Name && e.ManufacturerId == req.ManufacturerId && e.Model == req.Model);
+            if (exists) return BadRequest(new { message = "Equipment already exists" });
+
+            var entity = new EquipmentModel(req.Name, req.ManufacturerId, req.Model, req.Requirement, req.Scope, req.RiskAnalysis, req.IsActive);
+            _context.Equipments.Add(entity);
+            await _context.SaveChangesAsync();
+
+            var dto = new EquipmentDto
+            {
+                Id = entity.Id,
+                Name = entity.Name,
+                ManufacturerId = entity.ManufacturerId,
+                Model = entity.Model,
+                Requirement = entity.Requirement,
+                Scope = entity.Scope,
+                RiskAnalysis = entity.RiskAnalysis,
+                IsActive = entity.IsActive
+            };
+
+            return CreatedAtAction(nameof(GetById), new { id = dto.Id }, dto);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpPut("{id}")]
+    [Authorize]
+    [ProducesResponseType(statusCode: 200, type: typeof(EquipmentDto))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    public async Task<ActionResult<EquipmentDto>> Update([FromRoute] Guid id, [FromBody] UpdateEquipmentRequest req)
+    {
+        var entity = await _context.Equipments.FindAsync(id);
+        if (entity == null) return NotFound(new { message = "Equipment not found" });
+
+        var manufacturer = await _context.Manufacturers.FindAsync(req.ManufacturerId);
+        if (manufacturer == null) return BadRequest(new { message = "Manufacturer not found" });
+
+        try
+        {
+            entity.UpdateDetails(req.Name, req.ManufacturerId, req.Model, req.Requirement, req.Scope, req.RiskAnalysis);
+            if (req.IsActive != entity.IsActive)
+            {
+                if (req.IsActive) entity.Activate();
+                else entity.Deactivate();
+            }
+            await _context.SaveChangesAsync();
+
+            var dto = new EquipmentDto
+            {
+                Id = entity.Id,
+                Name = entity.Name,
+                ManufacturerId = entity.ManufacturerId,
+                Model = entity.Model,
+                Requirement = entity.Requirement,
+                Scope = entity.Scope,
+                RiskAnalysis = entity.RiskAnalysis,
+                IsActive = entity.IsActive
+            };
+
+            return Ok(dto);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
+    [HttpPatch("{id}/toggle")]
+    [Authorize]
+    [ProducesResponseType(statusCode: 200, type: typeof(EquipmentDto))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    public async Task<ActionResult<EquipmentDto>> Toggle([FromRoute] Guid id)
+    {
+        var entity = await _context.Equipments.FindAsync(id);
+        if (entity == null) return NotFound(new { message = "Equipment not found" });
+
+        if (entity.IsActive) entity.Deactivate();
+        else entity.Activate();
+
+        await _context.SaveChangesAsync();
+
+        var dto = new EquipmentDto
+        {
+            Id = entity.Id,
+            Name = entity.Name,
+            ManufacturerId = entity.ManufacturerId,
+            Model = entity.Model,
+            Requirement = entity.Requirement,
+            Scope = entity.Scope,
+            RiskAnalysis = entity.RiskAnalysis,
+            IsActive = entity.IsActive
+        };
+
+        return Ok(dto);
+    }
+
+    [HttpDelete("{id}")]
+    [Authorize]
+    [ProducesResponseType(statusCode: 204)]
+    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    public async Task<IActionResult> Delete([FromRoute] Guid id)
+    {
+        var entity = await _context.Equipments
+            .Include(e => e.Services)
+            .FirstOrDefaultAsync(e => e.Id == id);
+
+        if (entity == null) return NotFound(new { message = "Equipment not found" });
+
+        if (entity.Services.Any())
+        {
+            return BadRequest(new { message = "Cannot delete equipment with existing services" });
+        }
+
+        _context.Equipments.Remove(entity);
+        await _context.SaveChangesAsync();
+        return NoContent();
+    }
+}

@@ -8,17 +8,19 @@ public class EquipmentModel : BaseModel
     public string Model { get; private set; } = string.Empty;
     public string Requirement { get; private set; } = string.Empty;
     public string Scope { get; private set; } = string.Empty;
+    public string RiskAnalysis { get; private set; } = string.Empty;
     public bool IsActive { get; private set; } = true;
 
     public ICollection<ServiceModel> Services { get; private set; } = new List<ServiceModel>();
 
-    public EquipmentModel(string name, Guid manufacturerId, string model, string requirement, string scope, bool isActive = true)
+    public EquipmentModel(string name, Guid manufacturerId, string model, string requirement, string scope, string riskAnalysis, bool isActive = true)
     {
         SetName(name);
         SetManufacturerId(manufacturerId);
         SetModel(model);
         SetRequirement(requirement);
         SetScope(scope);
+        SetRiskAnalysis(riskAnalysis);
         IsActive = isActive;
     }
 
@@ -26,13 +28,14 @@ public class EquipmentModel : BaseModel
     {
     }
 
-    public void UpdateDetails(string name, Guid manufacturerId, string model, string requirement, string scope)
+    public void UpdateDetails(string name, Guid manufacturerId, string model, string requirement, string scope, string riskAnalysis)
     {
         SetName(name);
         SetManufacturerId(manufacturerId);
         SetModel(model);
         SetRequirement(requirement);
         SetScope(scope);
+        SetRiskAnalysis(riskAnalysis);
         Touch();
     }
 
@@ -87,5 +90,11 @@ public class EquipmentModel : BaseModel
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(scope);
         Scope = scope.Trim();
+    }
+
+    private void SetRiskAnalysis(string riskAnalysis)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(riskAnalysis);
+        RiskAnalysis = riskAnalysis.Trim();
     }
 }
