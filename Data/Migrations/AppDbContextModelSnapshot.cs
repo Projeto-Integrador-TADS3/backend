@@ -97,6 +97,10 @@ namespace backend_tads3.Data.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("varchar(40)");
 
+                    b.Property<string>("RiskAnalysis")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
                     b.Property<string>("Scope")
                         .IsRequired()
                         .HasColumnType("longtext");
@@ -281,6 +285,11 @@ namespace backend_tads3.Data.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("char(36)");
 
+                    b.Property<string>("Cpf")
+                        .IsRequired()
+                        .HasMaxLength(11)
+                        .HasColumnType("varchar(11)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
@@ -308,6 +317,9 @@ namespace backend_tads3.Data.Migrations
                         .HasColumnType("datetime(6)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Cpf")
+                        .IsUnique();
 
                     b.HasIndex("Email")
                         .IsUnique();
