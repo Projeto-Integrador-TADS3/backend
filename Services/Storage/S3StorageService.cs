@@ -34,8 +34,7 @@ public class S3StorageService : IS3StorageService
             Key = key,
             InputStream = stream,
             ContentType = contentType,
-            AutoCloseStream = false,
-            DisablePayloadSigning = true
+            AutoCloseStream = false
         };
         await _s3.PutObjectAsync(req, ct);
         return key;
