@@ -1,0 +1,10 @@
+{
+  "Rules": [
+    {
+      "ID": "purge-deleted-photos",
+      "Filter": { "Tag": { "Key": "deleted", "Value": "true" } },
+      "Status": "Enabled",
+      "Expiration": { "Days": 30 }
+    }
+  ]
+}

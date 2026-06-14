@@ -13,10 +13,12 @@ using Microsoft.EntityFrameworkCore;
 public class EquipmentController : ControllerBase
 {
     private readonly AppDbContext _context;
+    private readonly Services.Storage.IS3StorageService _storage;
 
-    public EquipmentController(AppDbContext context)
+    public EquipmentController(AppDbContext context, Services.Storage.IS3StorageService storage)
     {
         _context = context;
+        _storage = storage;
     }
 
     [HttpGet]
@@ -26,7 +28,9 @@ public class EquipmentController : ControllerBase
         [FromQuery] Guid? manufacturerId,
         [FromQuery] bool includeInactive = false)
     {
-        var query = _context.Equipments.AsNoTracking();
+        var query = _context.Equipments
+            .Include(e => e.Photos)
+            .AsNoTracking();
 
         if (!includeInactive)
             query = query.Where(e => e.IsActive);
@@ -42,18 +46,11 @@ public class EquipmentController : ControllerBase
 
         var items = await query.OrderByDescending(e => e.CreatedAt).ToListAsync();
 
-        var dtos = items.Select(eq => new EquipmentDto
+        var dtos = new List<EquipmentDto>(items.Count);
+        foreach (var eq in items)
         {
-            Id = eq.Id,
-            Name = eq.Name,
-            ManufacturerId = eq.ManufacturerId,
-            Model = eq.Model,
-            Requirement = eq.Requirement,
-            Scope = eq.Scope,
-            RiskAnalysis = eq.RiskAnalysis,
-            IsActive = eq.IsActive
-        });
-
+            dtos.Add(await ToDtoAsync(eq));
+        }
         return Ok(dtos);
     }
 
@@ -62,22 +59,13 @@ public class EquipmentController : ControllerBase
     [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
     public async Task<ActionResult<EquipmentDto>> GetById([FromRoute] Guid id)
     {
-        var eq = await _context.Equipments.FindAsync(id);
+        var eq = await _context.Equipments
+            .Include(e => e.Photos)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(e => e.Id == id);
         if (eq == null) return NotFound(new { message = "Equipment not found" });
 
-        var dto = new EquipmentDto
-        {
-            Id = eq.Id,
-            Name = eq.Name,
-            ManufacturerId = eq.ManufacturerId,
-            Model = eq.Model,
-            Requirement = eq.Requirement,
-            Scope = eq.Scope,
-            RiskAnalysis = eq.RiskAnalysis,
-            IsActive = eq.IsActive
-        };
-
-        return Ok(dto);
+        return Ok(await ToDtoAsync(eq));
     }
 
     [HttpPost]
@@ -99,17 +87,7 @@ public class EquipmentController : ControllerBase
             _context.Equipments.Add(entity);
             await _context.SaveChangesAsync();
 
-            var dto = new EquipmentDto
-            {
-                Id = entity.Id,
-                Name = entity.Name,
-                ManufacturerId = entity.ManufacturerId,
-                Model = entity.Model,
-                Requirement = entity.Requirement,
-                Scope = entity.Scope,
-                RiskAnalysis = entity.RiskAnalysis,
-                IsActive = entity.IsActive
-            };
+            var dto = await ToDtoAsync(entity);
 
             return CreatedAtAction(nameof(GetById), new { id = dto.Id }, dto);
         }
@@ -126,7 +104,9 @@ public class EquipmentController : ControllerBase
     [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
     public async Task<ActionResult<EquipmentDto>> Update([FromRoute] Guid id, [FromBody] UpdateEquipmentRequest req)
     {
-        var entity = await _context.Equipments.FindAsync(id);
+        var entity = await _context.Equipments
+            .Include(e => e.Photos)
+            .FirstOrDefaultAsync(e => e.Id == id);
         if (entity == null) return NotFound(new { message = "Equipment not found" });
 
         var manufacturer = await _context.Manufacturers.FindAsync(req.ManufacturerId);
@@ -142,17 +122,7 @@ public class EquipmentController : ControllerBase
             }
             await _context.SaveChangesAsync();
 
-            var dto = new EquipmentDto
-            {
-                Id = entity.Id,
-                Name = entity.Name,
-                ManufacturerId = entity.ManufacturerId,
-                Model = entity.Model,
-                Requirement = entity.Requirement,
-                Scope = entity.Scope,
-                RiskAnalysis = entity.RiskAnalysis,
-                IsActive = entity.IsActive
-            };
+            var dto = await ToDtoAsync(entity);
 
             return Ok(dto);
         }
@@ -168,7 +138,9 @@ public class EquipmentController : ControllerBase
     [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
     public async Task<ActionResult<EquipmentDto>> Toggle([FromRoute] Guid id)
     {
-        var entity = await _context.Equipments.FindAsync(id);
+        var entity = await _context.Equipments
+            .Include(e => e.Photos)
+            .FirstOrDefaultAsync(e => e.Id == id);
         if (entity == null) return NotFound(new { message = "Equipment not found" });
 
         if (entity.IsActive) entity.Deactivate();
@@ -176,17 +148,7 @@ public class EquipmentController : ControllerBase
 
         await _context.SaveChangesAsync();
 
-        var dto = new EquipmentDto
-        {
-            Id = entity.Id,
-            Name = entity.Name,
-            ManufacturerId = entity.ManufacturerId,
-            Model = entity.Model,
-            Requirement = entity.Requirement,
-            Scope = entity.Scope,
-            RiskAnalysis = entity.RiskAnalysis,
-            IsActive = entity.IsActive
-        };
+        var dto = await ToDtoAsync(entity);
 
         return Ok(dto);
     }
@@ -212,5 +174,32 @@ public class EquipmentController : ControllerBase
         _context.Equipments.Remove(entity);
         await _context.SaveChangesAsync();
         return NoContent();
+    }
+
+    private async Task<EquipmentDto> ToDtoAsync(Models.EquipmentModel eq)
+    {
+        var photos = new List<EquipmentPhotoDto>(eq.Photos.Count);
+        foreach (var p in eq.Photos.OrderBy(p => p.Order))
+        {
+            photos.Add(new EquipmentPhotoDto
+            {
+                Id = p.Id,
+                Url = await _storage.GetPresignedUrlAsync(p.S3Key),
+                IsPrimary = p.IsPrimary,
+                Order = p.Order
+            });
+        }
+        return new EquipmentDto
+        {
+            Id = eq.Id,
+            Name = eq.Name,
+            ManufacturerId = eq.ManufacturerId,
+            Model = eq.Model,
+            Requirement = eq.Requirement,
+            Scope = eq.Scope,
+            RiskAnalysis = eq.RiskAnalysis,
+            IsActive = eq.IsActive,
+            Photos = photos
+        };
     }
 }

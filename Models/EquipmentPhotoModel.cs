@@ -1,0 +1,68 @@
+namespace Models;
+
+public class EquipmentPhotoModel : BaseModel
+{
+    public Guid EquipmentId { get; private set; }
+    public EquipmentModel? Equipment { get; private set; }
+
+    public string S3Key { get; private set; } = string.Empty;
+    public string ContentType { get; private set; } = string.Empty;
+    public long SizeBytes { get; private set; }
+
+    public bool IsPrimary { get; private set; }
+    public int Order { get; private set; }
+
+    public bool IsDeleted { get; private set; }
+    public DateTime? DeletedAt { get; private set; }
+
+    private EquipmentPhotoModel() { }
+
+    public static EquipmentPhotoModel Create(
+        Guid equipmentId,
+        string s3Key,
+        string contentType,
+        long sizeBytes,
+        bool isPrimary,
+        int order)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(s3Key);
+        ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
+
+        return new EquipmentPhotoModel
+        {
+            EquipmentId = equipmentId,
+            S3Key = s3Key,
+            ContentType = contentType,
+            SizeBytes = sizeBytes,
+            IsPrimary = isPrimary,
+            Order = order,
+            IsDeleted = false
+        };
+    }
+
+    public void Promote()
+    {
+        IsPrimary = true;
+        Touch();
+    }
+
+    public void Demote()
+    {
+        IsPrimary = false;
+        Touch();
+    }
+
+    public void Reorder(int order)
+    {
+        if (order < 0) throw new ArgumentException("Order must be >= 0.", nameof(order));
+        Order = order;
+        Touch();
+    }
+
+    public void SoftDelete()
+    {
+        IsDeleted = true;
+        DeletedAt = DateTime.UtcNow;
+        Touch();
+    }
+}

@@ -17,7 +17,7 @@
     <!-- Web e API -->
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="8.0.24" />
     <PackageReference Include="Swashbuckle.AspNetCore" Version="6.6.2" />
-    
+
     <!-- Entity Framework Core -->
     <PackageReference Include="Microsoft.EntityFrameworkCore" Version="8.0.11" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.11">
@@ -48,6 +48,10 @@
     
     <!-- Optional: Guard Clauses para validação com Domain Driven Design -->
     <!-- <PackageReference Include="Ardalis.GuardClauses" Version="4.5.0" /> -->
+
+    <!-- AWS SDK: S3 + DI setup -->
+    <PackageReference Include="AWSSDK.S3" Version="3.7.400.2" />
+    <PackageReference Include="AWSSDK.Extensions.NETCore.Setup" Version="3.7.400.2" />
   </ItemGroup>
 
 </Project>

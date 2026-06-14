@@ -115,6 +115,59 @@ namespace backend_tads3.Data.Migrations
                     b.ToTable("Equipments", (string)null);
                 });
 
+            modelBuilder.Entity("Models.EquipmentPhotoModel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("EquipmentId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<bool>("IsDeleted")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(false);
+
+                    b.Property<bool>("IsPrimary")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(false);
+
+                    b.Property<int>("Order")
+                        .HasColumnType("int");
+
+                    b.Property<string>("S3Key")
+                        .IsRequired()
+                        .HasMaxLength(512)
+                        .HasColumnType("varchar(512)");
+
+                    b.Property<long>("SizeBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("S3Key")
+                        .IsUnique();
+
+                    b.HasIndex("EquipmentId", "IsDeleted");
+
+                    b.ToTable("EquipmentPhotos", (string)null);
+                });
+
             modelBuilder.Entity("Models.ManufacturerModel", b =>
                 {
                     b.Property<Guid>("Id")
@@ -338,6 +391,17 @@ namespace backend_tads3.Data.Migrations
                     b.Navigation("Manufacturer");
                 });
 
+            modelBuilder.Entity("Models.EquipmentPhotoModel", b =>
+                {
+                    b.HasOne("Models.EquipmentModel", "Equipment")
+                        .WithMany("Photos")
+                        .HasForeignKey("EquipmentId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Equipment");
+                });
+
             modelBuilder.Entity("Models.ProposalModel", b =>
                 {
                     b.HasOne("Models.ClientModel", "Client")
@@ -405,6 +469,8 @@ namespace backend_tads3.Data.Migrations
 
             modelBuilder.Entity("Models.EquipmentModel", b =>
                 {
+                    b.Navigation("Photos");
+
                     b.Navigation("Services");
                 });
 

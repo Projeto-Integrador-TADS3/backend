@@ -31,6 +31,12 @@ services:
       - ASPNETCORE_ENVIRONMENT=Development
       - ASPNETCORE_URLS=http://+:80
       - ConnectionStrings__DefaultConnection=Server=mysql;Port=3306;Database=backend_tads3;User=tads3user;Password=tads3password;CharSet=utf8mb4;
+      - AWS_REGION=${AWS_REGION:-us-east-1}
+      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
+      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
+      - AWS_SESSION_TOKEN=${AWS_SESSION_TOKEN:-}
+      - Aws__BucketName=${AWS_BUCKET_NAME:-}
+      - Aws__Region=${AWS_REGION:-us-east-1}
     ports:
       - "5000:80"
     depends_on:

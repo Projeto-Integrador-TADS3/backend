@@ -10,4 +10,5 @@ public class EquipmentDto
     public string Scope { get; set; } = string.Empty;
     public string RiskAnalysis { get; set; } = string.Empty;
     public bool IsActive { get; set; }
+    public List<EquipmentPhotoDto> Photos { get; set; } = new();
 }

@@ -13,6 +13,8 @@ public class EquipmentModel : BaseModel
 
     public ICollection<ServiceModel> Services { get; private set; } = new List<ServiceModel>();
 
+    public ICollection<EquipmentPhotoModel> Photos { get; private set; } = new List<EquipmentPhotoModel>();
+
     public EquipmentModel(string name, Guid manufacturerId, string model, string requirement, string scope, string riskAnalysis, bool isActive = true)
     {
         SetName(name);
