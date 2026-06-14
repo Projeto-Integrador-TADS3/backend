@@ -11,15 +11,6 @@ namespace backend_tads3.Data.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<string>(
-                name: "Cpf",
-                table: "Users",
-                type: "varchar(11)",
-                maxLength: 11,
-                nullable: false,
-                defaultValue: "")
-                .Annotation("MySql:CharSet", "utf8mb4");
-
             migrationBuilder.CreateTable(
                 name: "EquipmentPhotos",
                 columns: table => new
@@ -51,12 +42,6 @@ namespace backend_tads3.Data.Migrations
                 .Annotation("MySql:CharSet", "utf8mb4");
 
             migrationBuilder.CreateIndex(
-                name: "IX_Users_Cpf",
-                table: "Users",
-                column: "Cpf",
-                unique: true);
-
-            migrationBuilder.CreateIndex(
                 name: "IX_EquipmentPhotos_EquipmentId_IsDeleted",
                 table: "EquipmentPhotos",
                 columns: new[] { "EquipmentId", "IsDeleted" });
@@ -73,14 +58,6 @@ namespace backend_tads3.Data.Migrations
         {
             migrationBuilder.DropTable(
                 name: "EquipmentPhotos");
-
-            migrationBuilder.DropIndex(
-                name: "IX_Users_Cpf",
-                table: "Users");
-
-            migrationBuilder.DropColumn(
-                name: "Cpf",
-                table: "Users");
         }
     }
 }
