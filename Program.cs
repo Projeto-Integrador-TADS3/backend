@@ -8,6 +8,9 @@ using Utils;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Amazon;
+using Amazon.Extensions.NETCore.Setup;
+using Amazon.S3;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -78,6 +81,17 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     }));
 
 builder.Services.AddMediatR(typeof(Program).Assembly);
+
+// AWS S3 setup
+builder.Services.Configure<Configuration.AwsSettings>(builder.Configuration.GetSection("Aws"));
+
+var awsRegion = builder.Configuration["Aws:Region"] ?? "us-east-1";
+builder.Services.AddDefaultAWSOptions(new AWSOptions
+{
+    Region = RegionEndpoint.GetBySystemName(awsRegion)
+});
+builder.Services.AddAWSService<IAmazonS3>();
+builder.Services.AddScoped<Services.Storage.IS3StorageService, Services.Storage.S3StorageService>();
 
 // Configuração JWT
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
