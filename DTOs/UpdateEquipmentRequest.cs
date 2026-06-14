@@ -7,5 +7,6 @@ public class UpdateEquipmentRequest
     public string Model { get; set; } = string.Empty;
     public string Requirement { get; set; } = string.Empty;
     public string Scope { get; set; } = string.Empty;
+    public string RiskAnalysis { get; set; } = string.Empty;
     public bool IsActive { get; set; } = true;
 }

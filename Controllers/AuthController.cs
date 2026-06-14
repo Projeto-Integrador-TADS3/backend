@@ -111,11 +111,13 @@ public class AuthController : ControllerBase
     /// </summary>
     /// <param name="request">Dados do novo usuário (name, email, password)</param>
     /// <returns>Dados do usuário criado</returns>
-    /// <response code="200">Usuário registrado com sucesso</response>
-    /// <response code="400">Dados inválidos ou email já existe</response>
+    /// <response code="201">Usuário registrado com sucesso</response>
+    /// <response code="400">Dados inválidos</response>
+    /// <response code="409">Email ou CPF já existe</response>
     [HttpPost("register")]
-    [ProducesResponseType(statusCode: 200, type: typeof(UserAuthDto))]
+    [ProducesResponseType(statusCode: 201, type: typeof(UserAuthDto))]
     [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 409, type: typeof(ProblemDetails))]
     public async Task<ActionResult<UserAuthDto>> Register([FromBody] RegisterRequest request)
     {
         // Validações básicas
@@ -153,16 +155,28 @@ public class AuthController : ControllerBase
             return BadRequest(new { message = "Invalid email format" });
         }
 
-        var command = new RegisterCommand(request.Name, request.Email, request.Cpf, request.Password, UserRole.Engenheiro);
-        var result = await _mediator.Send(command);
-
-        if (result == null)
+        if (!Enum.TryParse<UserRole>(request.Role, ignoreCase: true, out var role))
         {
-            return Conflict(new { message = "Email already exists" });
+            return BadRequest(new { message = "Invalid role. Use Admin, Comercial or Engenheiro" });
         }
 
-        // Return 201 Created with location to user resource
-        var location = $"/api/users/{result.Id}";
-        return Created(location, result);
+        try
+        {
+            var command = new RegisterCommand(request.Name, request.Email, request.Cpf, request.Password, role);
+            var result = await _mediator.Send(command);
+
+            if (result == null)
+            {
+                return Conflict(new { message = "Registration failed" });
+            }
+
+            // Return 201 Created with location to user resource
+            var location = $"/api/users/{result.Id}";
+            return Created(location, result);
+        }
+        catch (InvalidOperationException ex)
+        {
+            return Conflict(new { message = ex.Message });
+        }
     }
 }

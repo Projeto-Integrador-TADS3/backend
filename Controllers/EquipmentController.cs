@@ -83,7 +83,7 @@ public class EquipmentController : ControllerBase
             var exists = _context.Equipments.Any(e => e.Name == req.Name && e.ManufacturerId == req.ManufacturerId && e.Model == req.Model);
             if (exists) return BadRequest(new { message = "Equipment already exists" });
 
-            var entity = new EquipmentModel(req.Name, req.ManufacturerId, req.Model, req.Requirement, req.Scope, req.IsActive);
+            var entity = new EquipmentModel(req.Name, req.ManufacturerId, req.Model, req.Requirement, req.Scope, req.RiskAnalysis, req.IsActive);
             _context.Equipments.Add(entity);
             await _context.SaveChangesAsync();
 
@@ -109,9 +109,12 @@ public class EquipmentController : ControllerBase
             .FirstOrDefaultAsync(e => e.Id == id);
         if (entity == null) return NotFound(new { message = "Equipment not found" });
 
+        var manufacturer = await _context.Manufacturers.FindAsync(req.ManufacturerId);
+        if (manufacturer == null) return BadRequest(new { message = "Manufacturer not found" });
+
         try
         {
-            entity.UpdateDetails(req.Name, req.ManufacturerId, req.Model, req.Requirement, req.Scope);
+            entity.UpdateDetails(req.Name, req.ManufacturerId, req.Model, req.Requirement, req.Scope, req.RiskAnalysis);
             if (req.IsActive != entity.IsActive)
             {
                 if (req.IsActive) entity.Activate();
@@ -150,6 +153,29 @@ public class EquipmentController : ControllerBase
         return Ok(dto);
     }
 
+    [HttpDelete("{id}")]
+    [Authorize]
+    [ProducesResponseType(statusCode: 204)]
+    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    public async Task<IActionResult> Delete([FromRoute] Guid id)
+    {
+        var entity = await _context.Equipments
+            .Include(e => e.Services)
+            .FirstOrDefaultAsync(e => e.Id == id);
+
+        if (entity == null) return NotFound(new { message = "Equipment not found" });
+
+        if (entity.Services.Any())
+        {
+            return BadRequest(new { message = "Cannot delete equipment with existing services" });
+        }
+
+        _context.Equipments.Remove(entity);
+        await _context.SaveChangesAsync();
+        return NoContent();
+    }
+
     private async Task<EquipmentDto> ToDtoAsync(Models.EquipmentModel eq)
     {
         var photos = new List<EquipmentPhotoDto>(eq.Photos.Count);
@@ -171,6 +197,7 @@ public class EquipmentController : ControllerBase
             Model = eq.Model,
             Requirement = eq.Requirement,
             Scope = eq.Scope,
+            RiskAnalysis = eq.RiskAnalysis,
             IsActive = eq.IsActive,
             Photos = photos
         };

@@ -89,8 +89,8 @@ public class AuthService
     /// <param name="email">Email do usuário</param>
     /// <param name="password">Senha em plain text</param>
     /// <param name="role">Role padrão do usuário</param>
-    /// <returns>Usuário criado se bem-sucedido, null se email já existe</returns>
-    public async Task<UserModel?> RegisterAsync(string name, string email, string cpf, string password, Models.Enums.UserRole role)
+    /// <returns>Usuário criado se bem-sucedido</returns>
+    public async Task<UserModel> RegisterAsync(string name, string email, string cpf, string password, Models.Enums.UserRole role)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentException.ThrowIfNullOrWhiteSpace(email);
@@ -104,7 +104,7 @@ public class AuthService
         if (existingUser != null)
         {
             _logger.LogWarning("Registration failed: email '{Email}' already exists", email);
-            return null;
+            throw new InvalidOperationException("Email already exists");
         }
 
         // Verificar se CPF já existe
@@ -113,14 +113,14 @@ public class AuthService
         if (existingCpf != null)
         {
             _logger.LogWarning("Registration failed: cpf '{Cpf}' already exists", cleanCpf);
-            return null;
+            throw new InvalidOperationException("CPF already exists");
         }
 
         // Validar senha (mínimo 8 caracteres)
         if (password.Length < 8)
         {
             _logger.LogWarning("Registration failed: password must be at least 8 characters");
-            return null;
+            throw new InvalidOperationException("Password must be at least 8 characters");
         }
 
         var passwordHash = _passwordHasher.HashPassword(password);

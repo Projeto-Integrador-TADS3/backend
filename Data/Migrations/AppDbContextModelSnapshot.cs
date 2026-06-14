@@ -97,6 +97,10 @@ namespace backend_tads3.Data.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("varchar(40)");
 
+                    b.Property<string>("RiskAnalysis")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
                     b.Property<string>("Scope")
                         .IsRequired()
                         .HasColumnType("longtext");
