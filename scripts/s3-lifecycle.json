@@ -1,16 +1,11 @@
 {
+  "_comment": "Orphan S3 objects (uploaded when a subsequent DB save failed) are NOT explicitly purged by a catch-all rule because AWS S3 applies ALL matching lifecycle rules and would shadow the longer deleted-tag expiration. Orphan cleanup is a known accepted trade-off; if it becomes a real cost issue, add a backend-side 'pending' tag and a third rule scoped to that tag.",
   "Rules": [
     {
       "ID": "purge-deleted-photos",
       "Filter": { "Tag": { "Key": "deleted", "Value": "true" } },
       "Status": "Enabled",
       "Expiration": { "Days": 30 }
-    },
-    {
-      "ID": "purge-untagged-orphans",
-      "Filter": { "Prefix": "" },
-      "Status": "Enabled",
-      "Expiration": { "Days": 7 }
     }
   ]
 }
