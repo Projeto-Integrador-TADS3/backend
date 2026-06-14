@@ -1,0 +1,16 @@
+{
+  "Rules": [
+    {
+      "ID": "purge-deleted-photos",
+      "Filter": { "Tag": { "Key": "deleted", "Value": "true" } },
+      "Status": "Enabled",
+      "Expiration": { "Days": 30 }
+    },
+    {
+      "ID": "purge-untagged-orphans",
+      "Filter": { "Prefix": "" },
+      "Status": "Enabled",
+      "Expiration": { "Days": 7 }
+    }
+  ]
+}
