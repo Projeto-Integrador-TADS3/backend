@@ -133,7 +133,23 @@ public class EquipmentPhotosController : ControllerBase
         }
 
         _context.EquipmentPhotos.Add(photo);
-        await _context.SaveChangesAsync(ct);
+        try
+        {
+            await _context.SaveChangesAsync(ct);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "DB save failed after S3 upload (key={Key}); cleaning up S3 orphan.", key);
+            try
+            {
+                await _storage.DeleteAsync(key, ct);
+            }
+            catch (Exception cleanupEx)
+            {
+                _logger.LogError(cleanupEx, "Failed to clean up S3 orphan (key={Key}). Manual cleanup required.", key);
+            }
+            throw;
+        }
 
         var url = await _storage.GetPresignedUrlAsync(photo.S3Key);
         var dto = new EquipmentPhotoDto
