@@ -1,58 +1,84 @@
+version: "3.9"
+
 services:
   mysql:
     image: mysql:8.0
     container_name: backend_tads3_mysql
     restart: always
+
     environment:
       MYSQL_ROOT_PASSWORD: rootpassword
       MYSQL_DATABASE: backend_tads3
       MYSQL_USER: tads3user
       MYSQL_PASSWORD: tads3password
-      TZ: 'America/Sao_Paulo'
-    ports:
-      - "3306:3306"
+      TZ: America/Sao_Paulo
+
     volumes:
       - mysql_data:/var/lib/mysql
       - ./scripts:/docker-entrypoint-initdb.d
-    networks:
-      - backend-network
+
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       timeout: 20s
       retries: 10
 
+    networks:
+      - backend-network
+
   api:
     build:
       context: .
       dockerfile: Dockerfile
+
     container_name: backend_tads3_api
     restart: always
+
     environment:
-      - ASPNETCORE_ENVIRONMENT=Development
-      - ASPNETCORE_URLS=http://+:80
-      - ConnectionStrings__DefaultConnection=Server=mysql;Port=3306;Database=backend_tads3;User=tads3user;Password=tads3password;CharSet=utf8mb4;
-      - AWS_REGION=${AWS_REGION:-us-east-1}
-      - AWS_ACCESS_KEY_ID=${AWS_ACCESS_KEY_ID:-}
-      - AWS_SECRET_ACCESS_KEY=${AWS_SECRET_ACCESS_KEY:-}
-      - AWS_SESSION_TOKEN=${AWS_SESSION_TOKEN:-}
-      - Aws__BucketName=${AWS_BUCKET_NAME:-}
-      - Aws__Region=${AWS_REGION:-us-east-1}
-    ports:
-      - "80:80"
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:5000
+
+      ConnectionStrings__DefaultConnection: Server=mysql;Port=3306;Database=backend_tads3;User=tads3user;Password=tads3password;CharSet=utf8mb4;
+
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+
+      Aws__BucketName: ${AWS_BUCKET_NAME:-}
+      Aws__Region: ${AWS_REGION:-us-east-1}
     depends_on:
       mysql:
         condition: service_healthy
-    networks:
-      - backend-network
+
+    ports:
+      - "5000:5000"
+
     volumes:
       - ./logs:/app/logs
 
+    networks:
+      - backend-network
 
+  web:
+    build:
+      context: ../frontend/easy-web/
+      dockerfile: Dockerfile
 
-volumes:
-  mysql_data:
-    driver: local
+    container_name: frontend_tads3
+    restart: always
+
+    depends_on:
+      - api
+
+    ports:
+      - "80:80"
+
+    networks:
+      - backend-network
 
 networks:
   backend-network:
     driver: bridge
+
+volumes:
+  mysql_data:
