@@ -61,7 +61,7 @@ services:
 
   web:
     build:
-      context: ../frontend/easy-web/
+      context: ../frontend/easy-web
       dockerfile: Dockerfile
 
     container_name: frontend_tads3
