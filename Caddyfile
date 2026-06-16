@@ -1,3 +1,0 @@
-ec2-100-50-131-52.compute-1.amazonaws.com {
-	reverse_proxy api:5000
-}

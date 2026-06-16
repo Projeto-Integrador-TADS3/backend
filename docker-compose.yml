@@ -74,19 +74,12 @@ services:
     networks:
       - backend-network
 
-  caddy:
-    image: caddy:2-alpine
-    container_name: backend_tads3_caddy
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: backend_tads3_tunnel
     restart: always
 
-    ports:
-      - "443:443"
-      - "443:443/udp"
-
-    volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
+    command: tunnel --no-autoupdate --url http://api:5000
 
     depends_on:
       - api
@@ -100,5 +93,3 @@ networks:
 
 volumes:
   mysql_data:
-  caddy_data:
-  caddy_config:
