@@ -48,8 +48,8 @@ services:
       mysql:
         condition: service_healthy
 
-    expose:
-      - "5000"
+    ports:
+      - "5000:5000"
 
     volumes:
       - ./logs:/app/logs
