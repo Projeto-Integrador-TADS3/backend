@@ -50,8 +50,8 @@ services:
       mysql:
         condition: service_healthy
 
-    ports:
-      - "5000:5000"
+    expose:
+      - "5000"
 
     volumes:
       - ./logs:/app/logs
@@ -76,9 +76,31 @@ services:
     networks:
       - backend-network
 
+  caddy:
+    image: caddy:2-alpine
+    container_name: backend_tads3_caddy
+    restart: always
+
+    ports:
+      - "443:443"
+      - "443:443/udp"
+
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+    depends_on:
+      - api
+
+    networks:
+      - backend-network
+
 networks:
   backend-network:
     driver: bridge
 
 volumes:
   mysql_data:
+  caddy_data:
+  caddy_config:
