@@ -1,8 +1,8 @@
-{
-	acme_ca https://acme-v02.api.letsencrypt.org/directory
-	disable_http_challenge true
-}
-
 ec2-100-50-131-52.compute-1.amazonaws.com {
+	tls {
+		issuer acme {
+			challenges tls-alpn-01
+		}
+	}
 	reverse_proxy api:5000
 }
