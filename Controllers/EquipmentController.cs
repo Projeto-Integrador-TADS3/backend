@@ -83,7 +83,7 @@ public class EquipmentController : ControllerBase
             var exists = _context.Equipments.Any(e => e.Name == req.Name && e.ManufacturerId == req.ManufacturerId && e.Model == req.Model);
             if (exists) return BadRequest(new { message = "Equipment already exists" });
 
-            var entity = new EquipmentModel(req.Name, req.ManufacturerId, req.Model, req.Requirement, req.Scope, req.RiskAnalysis, req.IsActive);
+            var entity = new EquipmentModel(req.Name, req.ManufacturerId, req.Model, req.Technology, req.Requirement, req.Scope, req.RiskAnalysis, req.IsActive);
             _context.Equipments.Add(entity);
             await _context.SaveChangesAsync();
 
@@ -114,7 +114,7 @@ public class EquipmentController : ControllerBase
 
         try
         {
-            entity.UpdateDetails(req.Name, req.ManufacturerId, req.Model, req.Requirement, req.Scope, req.RiskAnalysis);
+            entity.UpdateDetails(req.Name, req.ManufacturerId, req.Model, req.Technology, req.Requirement, req.Scope, req.RiskAnalysis);
             if (req.IsActive != entity.IsActive)
             {
                 if (req.IsActive) entity.Activate();
@@ -195,6 +195,7 @@ public class EquipmentController : ControllerBase
             Name = eq.Name,
             ManufacturerId = eq.ManufacturerId,
             Model = eq.Model,
+            Technology = eq.Technology,
             Requirement = eq.Requirement,
             Scope = eq.Scope,
             RiskAnalysis = eq.RiskAnalysis,

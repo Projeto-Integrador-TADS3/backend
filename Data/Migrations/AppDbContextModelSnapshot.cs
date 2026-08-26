@@ -102,8 +102,12 @@ namespace backend_tads3.Data.Migrations
                         .HasColumnType("longtext");
 
                     b.Property<string>("Scope")
-                        .IsRequired()
                         .HasColumnType("longtext");
+
+                    b.Property<string>("Technology")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime(6)");
