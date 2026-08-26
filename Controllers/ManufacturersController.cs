@@ -53,7 +53,7 @@ public class ManufacturersController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize]
+    [Authorize(Roles = "Comercial,Admin")]
     [ProducesResponseType(statusCode: 201, type: typeof(ManufacturerDto))]
     [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
     public async Task<ActionResult<ManufacturerDto>> Create([FromBody] CreateManufacturerRequest req)
@@ -87,7 +87,7 @@ public class ManufacturersController : ControllerBase
     }
 
     [HttpPut("{id}")]
-    [Authorize]
+    [Authorize(Roles = "Comercial,Admin")]
     [ProducesResponseType(statusCode: 200, type: typeof(ManufacturerDto))]
     [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
     [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
@@ -123,7 +123,7 @@ public class ManufacturersController : ControllerBase
     }
 
     [HttpDelete("{id}")]
-    [Authorize]
+    [Authorize(Roles = "Comercial,Admin")]
     [ProducesResponseType(statusCode: 204)]
     [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
     [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]

@@ -6,23 +6,25 @@ public class EquipmentModel : BaseModel
     public Guid ManufacturerId { get; private set; }
     public ManufacturerModel? Manufacturer { get; private set; }
     public string Model { get; private set; } = string.Empty;
+    public string Technology { get; private set; } = string.Empty;
     public string Requirement { get; private set; } = string.Empty;
     public string Scope { get; private set; } = string.Empty;
-    public string RiskAnalysis { get; private set; } = string.Empty;
+    public string CriticalAnalysis { get; private set; } = string.Empty;
     public bool IsActive { get; private set; } = true;
 
     public ICollection<ServiceModel> Services { get; private set; } = new List<ServiceModel>();
 
     public ICollection<EquipmentPhotoModel> Photos { get; private set; } = new List<EquipmentPhotoModel>();
 
-    public EquipmentModel(string name, Guid manufacturerId, string model, string requirement, string scope, string riskAnalysis, bool isActive = true)
+    public EquipmentModel(string name, Guid manufacturerId, string model, string technology, string requirement, string scope, string criticalAnalysis, bool isActive = true)
     {
         SetName(name);
         SetManufacturerId(manufacturerId);
         SetModel(model);
+        SetTechnology(technology);
         SetRequirement(requirement);
         SetScope(scope);
-        SetRiskAnalysis(riskAnalysis);
+        SetCriticalAnalysis(criticalAnalysis);
         IsActive = isActive;
     }
 
@@ -30,14 +32,15 @@ public class EquipmentModel : BaseModel
     {
     }
 
-    public void UpdateDetails(string name, Guid manufacturerId, string model, string requirement, string scope, string riskAnalysis)
+    public void UpdateDetails(string name, Guid manufacturerId, string model, string technology, string requirement, string scope, string criticalAnalysis)
     {
         SetName(name);
         SetManufacturerId(manufacturerId);
         SetModel(model);
+        SetTechnology(technology);
         SetRequirement(requirement);
         SetScope(scope);
-        SetRiskAnalysis(riskAnalysis);
+        SetCriticalAnalysis(criticalAnalysis);
         Touch();
     }
 
@@ -75,6 +78,18 @@ public class EquipmentModel : BaseModel
         Model = model.Trim();
     }
 
+    private void SetTechnology(string technology)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(technology);
+        Technology = technology.Trim();
+    }
+
+    private void SetCriticalAnalysis(string criticalAnalysis)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(criticalAnalysis);
+        CriticalAnalysis = criticalAnalysis.Trim();
+    }
+
     private void SetRequirement(string requirement)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(requirement);
@@ -90,13 +105,6 @@ public class EquipmentModel : BaseModel
 
     private void SetScope(string scope)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(scope);
-        Scope = scope.Trim();
-    }
-
-    private void SetRiskAnalysis(string riskAnalysis)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(riskAnalysis);
-        RiskAnalysis = riskAnalysis.Trim();
+        Scope = (scope ?? string.Empty).Trim();
     }
 }

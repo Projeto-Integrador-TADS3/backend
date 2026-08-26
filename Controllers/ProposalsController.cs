@@ -8,6 +8,7 @@ using Models;
 using Models.Enums;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
+using Utils;
 
 [ApiController]
 [Route("api/[controller]")]
@@ -36,10 +37,10 @@ public class ProposalsController : ControllerBase
             ClientId = p.ClientId,
             UserId = p.UserId,
             Status = p.Status,
-            TotalPrice = p.TotalPrice,
+            TotalPrice = PriceRedaction.Redact(p.TotalPrice, User),
             CreatedAt = p.CreatedAt,
             UpdatedAt = p.UpdatedAt,
-            Items = p.ProposalServices.Select(ps => new ProposalServiceDto { ServiceId = ps.ServiceId, PriceAtTime = ps.PriceAtTime }).ToList()
+            Items = p.ProposalServices.Select(ps => new ProposalServiceDto { ServiceId = ps.ServiceId, PriceAtTime = PriceRedaction.Redact(ps.PriceAtTime, User) }).ToList()
         });
 
         return Ok(dtos);
@@ -59,10 +60,10 @@ public class ProposalsController : ControllerBase
             ClientId = p.ClientId,
             UserId = p.UserId,
             Status = p.Status,
-            TotalPrice = p.TotalPrice,
+            TotalPrice = PriceRedaction.Redact(p.TotalPrice, User),
             CreatedAt = p.CreatedAt,
             UpdatedAt = p.UpdatedAt,
-            Items = p.ProposalServices.Select(ps => new ProposalServiceDto { ServiceId = ps.ServiceId, PriceAtTime = ps.PriceAtTime }).ToList()
+            Items = p.ProposalServices.Select(ps => new ProposalServiceDto { ServiceId = ps.ServiceId, PriceAtTime = PriceRedaction.Redact(ps.PriceAtTime, User) }).ToList()
         };
 
         return Ok(dto);
