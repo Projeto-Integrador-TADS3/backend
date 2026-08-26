@@ -35,31 +35,51 @@ public class ClientModel : BaseModel
 
     private void SetName(string name)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new ArgumentException("Nome é obrigatório.");
+        }
+
         Name = name.Trim();
     }
 
     private void SetCnpj(string cnpj)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(cnpj);
+        if (string.IsNullOrWhiteSpace(cnpj))
+        {
+            throw new ArgumentException("CNPJ é obrigatório.");
+        }
+
         Cnpj = cnpj.Trim();
     }
 
     private void SetEmail(string email)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(email);
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            throw new ArgumentException("E-mail é obrigatório.");
+        }
+
         Email = email.Trim().ToLowerInvariant();
     }
 
     private void SetPhone(string phone)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(phone);
+        if (string.IsNullOrWhiteSpace(phone))
+        {
+            throw new ArgumentException("Telefone é obrigatório.");
+        }
+
         Phone = phone.Trim();
     }
 
     private void SetAddress(string address)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(address);
+        if (string.IsNullOrWhiteSpace(address))
+        {
+            throw new ArgumentException("Endereço é obrigatório.");
+        }
+
         Address = address.Trim();
     }
 }

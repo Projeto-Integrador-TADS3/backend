@@ -44,7 +44,7 @@ public class CriticalAnalysesController : ControllerBase
     public async Task<ActionResult<CriticalAnalysisDto>> GetById([FromRoute] Guid id)
     {
         var entity = await _context.CriticalAnalyses.FindAsync(id);
-        if (entity == null) return NotFound(new { message = "Critical analysis not found" });
+        if (entity == null) return NotFound(new { message = "Análise crítica não encontrada" });
 
         return Ok(new CriticalAnalysisDto
         {
@@ -62,11 +62,11 @@ public class CriticalAnalysesController : ControllerBase
     {
         if (string.IsNullOrWhiteSpace(req.Title))
         {
-            return BadRequest(new { message = "Title is required" });
+            return BadRequest(new { message = "Título é obrigatório" });
         }
 
         var exists = await _context.CriticalAnalyses.AnyAsync(x => x.Title == req.Title.Trim());
-        if (exists) return BadRequest(new { message = "Critical analysis with this title already exists" });
+        if (exists) return BadRequest(new { message = "Já existe uma análise crítica com este título" });
 
         try
         {
@@ -97,16 +97,16 @@ public class CriticalAnalysesController : ControllerBase
     public async Task<ActionResult<CriticalAnalysisDto>> Update([FromRoute] Guid id, [FromBody] UpdateCriticalAnalysisRequest req)
     {
         var entity = await _context.CriticalAnalyses.FindAsync(id);
-        if (entity == null) return NotFound(new { message = "Critical analysis not found" });
+        if (entity == null) return NotFound(new { message = "Análise crítica não encontrada" });
 
         if (string.IsNullOrWhiteSpace(req.Title))
         {
-            return BadRequest(new { message = "Title is required" });
+            return BadRequest(new { message = "Título é obrigatório" });
         }
 
         var normalizedTitle = req.Title.Trim();
         var exists = await _context.CriticalAnalyses.AnyAsync(x => x.Id != id && x.Title == normalizedTitle);
-        if (exists) return BadRequest(new { message = "Critical analysis with this title already exists" });
+        if (exists) return BadRequest(new { message = "Já existe uma análise crítica com este título" });
 
         try
         {
@@ -137,11 +137,11 @@ public class CriticalAnalysesController : ControllerBase
             .Include(x => x.Equipments)
             .FirstOrDefaultAsync(x => x.Id == id);
 
-        if (entity == null) return NotFound(new { message = "Critical analysis not found" });
+        if (entity == null) return NotFound(new { message = "Análise crítica não encontrada" });
 
         if (entity.Equipments.Any())
         {
-            return BadRequest(new { message = "Cannot delete critical analysis with existing equipments" });
+            return BadRequest(new { message = "Não é possível excluir análise crítica com equipamentos existentes" });
         }
 
         _context.CriticalAnalyses.Remove(entity);

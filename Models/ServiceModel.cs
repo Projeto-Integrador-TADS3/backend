@@ -45,7 +45,7 @@ public class ServiceModel : BaseModel
     {
         if (equipmentId == Guid.Empty)
         {
-            throw new ArgumentException("Equipment is required.", nameof(equipmentId));
+            throw new ArgumentException("Equipamento é obrigatório.");
         }
 
         EquipmentId = equipmentId;
@@ -53,7 +53,11 @@ public class ServiceModel : BaseModel
 
     private void SetDescription(string description)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(description);
+        if (string.IsNullOrWhiteSpace(description))
+        {
+            throw new ArgumentException("Descrição é obrigatória.");
+        }
+
         Description = description.Trim();
     }
 
@@ -61,7 +65,7 @@ public class ServiceModel : BaseModel
     {
         if (price < 0m)
         {
-            throw new ArgumentOutOfRangeException(nameof(price));
+            throw new ArgumentException("Preço não pode ser negativo.");
         }
 
         Price = price;
@@ -71,7 +75,7 @@ public class ServiceModel : BaseModel
     {
         if (deadlineDays < 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(deadlineDays));
+            throw new ArgumentException("Prazo não pode ser negativo.");
         }
 
         DeadlineDays = deadlineDays;
@@ -81,7 +85,7 @@ public class ServiceModel : BaseModel
     {
         if (!Enum.IsDefined(typeof(ServiceType), type))
         {
-            throw new ArgumentOutOfRangeException(nameof(type));
+            throw new ArgumentException("Tipo de serviço inválido.");
         }
 
         Type = type;

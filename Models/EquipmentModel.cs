@@ -59,7 +59,11 @@ public class EquipmentModel : BaseModel
 
     private void SetName(string name)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new ArgumentException("Nome é obrigatório.");
+        }
+
         Name = name.Trim();
     }
 
@@ -67,7 +71,7 @@ public class EquipmentModel : BaseModel
     {
         if (manufacturerId == Guid.Empty)
         {
-            throw new ArgumentException("Manufacturer is required.", nameof(manufacturerId));
+            throw new ArgumentException("Fabricante é obrigatório.");
         }
 
         ManufacturerId = manufacturerId;
@@ -75,13 +79,21 @@ public class EquipmentModel : BaseModel
 
     private void SetModel(string model)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(model);
+        if (string.IsNullOrWhiteSpace(model))
+        {
+            throw new ArgumentException("Modelo é obrigatório.");
+        }
+
         Model = model.Trim();
     }
 
     private void SetTechnology(string technology)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(technology);
+        if (string.IsNullOrWhiteSpace(technology))
+        {
+            throw new ArgumentException("Tecnologia é obrigatória.");
+        }
+
         Technology = technology.Trim();
     }
 
@@ -89,7 +101,7 @@ public class EquipmentModel : BaseModel
     {
         if (criticalAnalysisId == Guid.Empty)
         {
-            throw new ArgumentException("Critical analysis is required.", nameof(criticalAnalysisId));
+            throw new ArgumentException("Análise crítica é obrigatória.");
         }
 
         CriticalAnalysisId = criticalAnalysisId;
@@ -97,12 +109,15 @@ public class EquipmentModel : BaseModel
 
     private void SetRequirement(string requirement)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(requirement);
+        if (string.IsNullOrWhiteSpace(requirement))
+        {
+            throw new ArgumentException("Requisito é obrigatório.");
+        }
 
         var normalizedRequirement = requirement.Trim();
         if (normalizedRequirement.Length > 40)
         {
-            throw new ArgumentException("Requirement must not exceed 40 characters.", nameof(requirement));
+            throw new ArgumentException("Requisito não pode exceder 40 caracteres.");
         }
 
         Requirement = normalizedRequirement;

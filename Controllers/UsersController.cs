@@ -51,7 +51,7 @@ public class UsersController : ControllerBase
     public async Task<ActionResult<UserAuthDto>> GetById([FromRoute] Guid id)
     {
         var user = await _authService.GetUserByIdAsync(id);
-        if (user == null) return NotFound(new { message = "User not found" });
+        if (user == null) return NotFound(new { message = "Usuário não encontrado" });
 
         var dto = new UserAuthDto
         {
@@ -73,19 +73,19 @@ public class UsersController : ControllerBase
     public async Task<ActionResult<UserAuthDto>> Update([FromRoute] Guid id, [FromBody] UpdateUserRequest req)
     {
         var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == id);
-        if (user == null) return NotFound(new { message = "User not found" });
+        if (user == null) return NotFound(new { message = "Usuário não encontrado" });
 
         if (string.IsNullOrWhiteSpace(req.Name) ||
             string.IsNullOrWhiteSpace(req.Email) ||
             string.IsNullOrWhiteSpace(req.Cpf) ||
             string.IsNullOrWhiteSpace(req.Role))
         {
-            return BadRequest(new { message = "Name, email, CPF and role are required" });
+            return BadRequest(new { message = "Nome, e-mail, CPF e papel são obrigatórios" });
         }
 
         if (!Enum.TryParse<UserRole>(req.Role, ignoreCase: true, out var role))
         {
-            return BadRequest(new { message = "Invalid role. Use Admin, Comercial or Engenheiro" });
+            return BadRequest(new { message = "Papel inválido. Use Admin, Comercial ou Engenheiro" });
         }
 
         var email = req.Email.Trim().ToLowerInvariant();
@@ -94,20 +94,20 @@ public class UsersController : ControllerBase
             var addr = new System.Net.Mail.MailAddress(email);
             if (addr.Address != email)
             {
-                return BadRequest(new { message = "Invalid email format" });
+                return BadRequest(new { message = "Formato de e-mail inválido" });
             }
         }
         catch
         {
-            return BadRequest(new { message = "Invalid email format" });
+            return BadRequest(new { message = "Formato de e-mail inválido" });
         }
 
         var cpf = req.Cpf.Trim().Replace(".", "").Replace("-", "");
         var emailExists = await _context.Users.AnyAsync(u => u.Id != id && u.Email == email);
-        if (emailExists) return BadRequest(new { message = "Email already exists" });
+        if (emailExists) return BadRequest(new { message = "E-mail já existe" });
 
         var cpfExists = await _context.Users.AnyAsync(u => u.Id != id && u.Cpf == cpf);
-        if (cpfExists) return BadRequest(new { message = "CPF already exists" });
+        if (cpfExists) return BadRequest(new { message = "CPF já existe" });
 
         try
         {
@@ -141,7 +141,7 @@ public class UsersController : ControllerBase
         var currentUserId = User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
         if (Guid.TryParse(currentUserId, out var parsedCurrentUserId) && parsedCurrentUserId == id)
         {
-            return BadRequest(new { message = "Cannot delete the authenticated user" });
+            return BadRequest(new { message = "Não é possível excluir o usuário autenticado" });
         }
 
         var user = await _context.Users
@@ -149,11 +149,11 @@ public class UsersController : ControllerBase
             .Include(u => u.RefreshTokens)
             .FirstOrDefaultAsync(u => u.Id == id);
 
-        if (user == null) return NotFound(new { message = "User not found" });
+        if (user == null) return NotFound(new { message = "Usuário não encontrado" });
 
         if (user.Proposals.Any())
         {
-            return BadRequest(new { message = "Cannot delete user with existing proposals" });
+            return BadRequest(new { message = "Não é possível excluir usuário com propostas existentes" });
         }
 
         _context.RefreshTokens.RemoveRange(user.RefreshTokens);

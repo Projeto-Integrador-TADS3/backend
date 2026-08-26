@@ -25,8 +25,15 @@ public class EquipmentPhotoModel : BaseModel
         bool isPrimary,
         int order)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(s3Key);
-        ArgumentException.ThrowIfNullOrWhiteSpace(contentType);
+        if (string.IsNullOrWhiteSpace(s3Key))
+        {
+            throw new ArgumentException("Chave S3 é obrigatória.");
+        }
+
+        if (string.IsNullOrWhiteSpace(contentType))
+        {
+            throw new ArgumentException("Tipo de conteúdo é obrigatório.");
+        }
 
         return new EquipmentPhotoModel
         {
@@ -54,7 +61,7 @@ public class EquipmentPhotoModel : BaseModel
 
     public void Reorder(int order)
     {
-        if (order < 0) throw new ArgumentException("Order must be >= 0.", nameof(order));
+        if (order < 0) throw new ArgumentException("A ordem deve ser maior ou igual a 0.");
         Order = order;
         Touch();
     }

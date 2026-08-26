@@ -63,7 +63,7 @@ public class EquipmentController : ControllerBase
             .Include(e => e.Photos)
             .AsNoTracking()
             .FirstOrDefaultAsync(e => e.Id == id);
-        if (eq == null) return NotFound(new { message = "Equipment not found" });
+        if (eq == null) return NotFound(new { message = "Equipamento não encontrado" });
 
         return Ok(await ToDtoAsync(eq));
     }
@@ -78,13 +78,13 @@ public class EquipmentController : ControllerBase
         {
             // validate manufacturer exists
             var manufacturer = await _context.Manufacturers.FindAsync(req.ManufacturerId);
-            if (manufacturer == null) return BadRequest(new { message = "Manufacturer not found" });
+            if (manufacturer == null) return BadRequest(new { message = "Fabricante não encontrado" });
             // validate critical analysis exists
             var criticalAnalysis = await _context.CriticalAnalyses.FindAsync(req.CriticalAnalysisId);
-            if (criticalAnalysis == null) return BadRequest(new { message = "Critical analysis not found" });
+            if (criticalAnalysis == null) return BadRequest(new { message = "Análise crítica não encontrada" });
             // check duplicates (same name, manufacturer, model)
             var exists = _context.Equipments.Any(e => e.Name == req.Name && e.ManufacturerId == req.ManufacturerId && e.Model == req.Model);
-            if (exists) return BadRequest(new { message = "Equipment already exists" });
+            if (exists) return BadRequest(new { message = "Equipamento já existe" });
 
             var entity = new EquipmentModel(req.Name, req.ManufacturerId, req.Model, req.Technology, req.Requirement, req.Scope, req.CriticalAnalysisId, req.IsActive);
             _context.Equipments.Add(entity);
@@ -110,13 +110,13 @@ public class EquipmentController : ControllerBase
         var entity = await _context.Equipments
             .Include(e => e.Photos)
             .FirstOrDefaultAsync(e => e.Id == id);
-        if (entity == null) return NotFound(new { message = "Equipment not found" });
+        if (entity == null) return NotFound(new { message = "Equipamento não encontrado" });
 
         var manufacturer = await _context.Manufacturers.FindAsync(req.ManufacturerId);
-        if (manufacturer == null) return BadRequest(new { message = "Manufacturer not found" });
+        if (manufacturer == null) return BadRequest(new { message = "Fabricante não encontrado" });
 
         var criticalAnalysis = await _context.CriticalAnalyses.FindAsync(req.CriticalAnalysisId);
-        if (criticalAnalysis == null) return BadRequest(new { message = "Critical analysis not found" });
+        if (criticalAnalysis == null) return BadRequest(new { message = "Análise crítica não encontrada" });
 
         try
         {
@@ -147,7 +147,7 @@ public class EquipmentController : ControllerBase
         var entity = await _context.Equipments
             .Include(e => e.Photos)
             .FirstOrDefaultAsync(e => e.Id == id);
-        if (entity == null) return NotFound(new { message = "Equipment not found" });
+        if (entity == null) return NotFound(new { message = "Equipamento não encontrado" });
 
         if (entity.IsActive) entity.Deactivate();
         else entity.Activate();
@@ -170,11 +170,11 @@ public class EquipmentController : ControllerBase
             .Include(e => e.Services)
             .FirstOrDefaultAsync(e => e.Id == id);
 
-        if (entity == null) return NotFound(new { message = "Equipment not found" });
+        if (entity == null) return NotFound(new { message = "Equipamento não encontrado" });
 
         if (entity.Services.Any())
         {
-            return BadRequest(new { message = "Cannot delete equipment with existing services" });
+            return BadRequest(new { message = "Não é possível excluir equipamento com serviços existentes" });
         }
 
         _context.Equipments.Remove(entity);

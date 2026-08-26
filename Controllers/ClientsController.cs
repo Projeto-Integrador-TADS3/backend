@@ -43,7 +43,7 @@ public class ClientsController : ControllerBase
     public async Task<ActionResult<ClientDto>> GetById([FromRoute] Guid id)
     {
         var c = await _context.Clients.FindAsync(id);
-        if (c == null) return NotFound(new { message = "Client not found" });
+        if (c == null) return NotFound(new { message = "Cliente não encontrado" });
 
         var dto = new ClientDto
         {
@@ -68,7 +68,7 @@ public class ClientsController : ControllerBase
         {
             // duplicate CNPJ check
             var exists = await _context.Clients.AnyAsync(x => x.Cnpj == req.Cnpj);
-            if (exists) return BadRequest(new { message = "Client with this CNPJ already exists" });
+            if (exists) return BadRequest(new { message = "Já existe um cliente com este CNPJ" });
 
             var entity = new ClientModel(req.Name, req.Cnpj, req.Email, req.Phone, req.Address);
             _context.Clients.Add(entity);
@@ -100,13 +100,13 @@ public class ClientsController : ControllerBase
     public async Task<ActionResult<ClientDto>> Update([FromRoute] Guid id, [FromBody] UpdateClientRequest req)
     {
         var entity = await _context.Clients.FindAsync(id);
-        if (entity == null) return NotFound(new { message = "Client not found" });
+        if (entity == null) return NotFound(new { message = "Cliente não encontrado" });
 
         // if cnpj changed, check duplicates
         if (!string.Equals(entity.Cnpj, req.Cnpj, StringComparison.OrdinalIgnoreCase))
         {
             var dup = await _context.Clients.AnyAsync(x => x.Cnpj == req.Cnpj && x.Id != id);
-            if (dup) return BadRequest(new { message = "Another client with this CNPJ already exists" });
+            if (dup) return BadRequest(new { message = "Já existe outro cliente com este CNPJ" });
         }
 
         try
@@ -140,11 +140,11 @@ public class ClientsController : ControllerBase
     public async Task<IActionResult> Delete([FromRoute] Guid id)
     {
         var entity = await _context.Clients.Include(c => c.Proposals).FirstOrDefaultAsync(c => c.Id == id);
-        if (entity == null) return NotFound(new { message = "Client not found" });
+        if (entity == null) return NotFound(new { message = "Cliente não encontrado" });
 
         if (entity.Proposals.Any())
         {
-            return BadRequest(new { message = "Cannot delete client with existing proposals" });
+            return BadRequest(new { message = "Não é possível excluir cliente com propostas existentes" });
         }
 
         _context.Clients.Remove(entity);

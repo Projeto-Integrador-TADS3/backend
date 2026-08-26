@@ -43,7 +43,7 @@ public class ManufacturersController : ControllerBase
     public async Task<ActionResult<ManufacturerDto>> GetById([FromRoute] Guid id)
     {
         var entity = await _context.Manufacturers.FindAsync(id);
-        if (entity == null) return NotFound(new { message = "Manufacturer not found" });
+        if (entity == null) return NotFound(new { message = "Fabricante não encontrado" });
 
         return Ok(new ManufacturerDto
         {
@@ -62,11 +62,11 @@ public class ManufacturersController : ControllerBase
         {
             if (string.IsNullOrWhiteSpace(req.Name))
             {
-                return BadRequest(new { message = "Name is required" });
+                return BadRequest(new { message = "Nome é obrigatório" });
             }
 
             var exists = await _context.Manufacturers.AnyAsync(m => m.Name == req.Name.Trim());
-            if (exists) return BadRequest(new { message = "Manufacturer already exists" });
+            if (exists) return BadRequest(new { message = "Fabricante já existe" });
 
             var entity = new ManufacturerModel(req.Name);
             _context.Manufacturers.Add(entity);
@@ -94,16 +94,16 @@ public class ManufacturersController : ControllerBase
     public async Task<ActionResult<ManufacturerDto>> Update([FromRoute] Guid id, [FromBody] UpdateManufacturerRequest req)
     {
         var entity = await _context.Manufacturers.FindAsync(id);
-        if (entity == null) return NotFound(new { message = "Manufacturer not found" });
+        if (entity == null) return NotFound(new { message = "Fabricante não encontrado" });
 
         if (string.IsNullOrWhiteSpace(req.Name))
         {
-            return BadRequest(new { message = "Name is required" });
+            return BadRequest(new { message = "Nome é obrigatório" });
         }
 
         var normalizedName = req.Name.Trim();
         var exists = await _context.Manufacturers.AnyAsync(m => m.Id != id && m.Name == normalizedName);
-        if (exists) return BadRequest(new { message = "Manufacturer already exists" });
+        if (exists) return BadRequest(new { message = "Fabricante já existe" });
 
         try
         {
@@ -133,11 +133,11 @@ public class ManufacturersController : ControllerBase
             .Include(m => m.Equipments)
             .FirstOrDefaultAsync(m => m.Id == id);
 
-        if (entity == null) return NotFound(new { message = "Manufacturer not found" });
+        if (entity == null) return NotFound(new { message = "Fabricante não encontrado" });
 
         if (entity.Equipments.Any())
         {
-            return BadRequest(new { message = "Cannot delete manufacturer with existing equipments" });
+            return BadRequest(new { message = "Não é possível excluir fabricante com equipamentos existentes" });
         }
 
         _context.Manufacturers.Remove(entity);
