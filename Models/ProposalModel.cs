@@ -45,7 +45,7 @@ public class ProposalModel : BaseModel
     {
         if (!Enum.IsDefined(typeof(ProposalStatus), status))
         {
-            throw new ArgumentOutOfRangeException(nameof(status));
+            throw new ArgumentException("Status de proposta inválido.");
         }
 
         Status = status;
@@ -78,7 +78,7 @@ public class ProposalModel : BaseModel
     {
         if (clientId == Guid.Empty)
         {
-            throw new ArgumentException("Client is required.", nameof(clientId));
+            throw new ArgumentException("Cliente é obrigatório.");
         }
 
         ClientId = clientId;
@@ -88,7 +88,7 @@ public class ProposalModel : BaseModel
     {
         if (userId == Guid.Empty)
         {
-            throw new ArgumentException("User is required.", nameof(userId));
+            throw new ArgumentException("Usuário é obrigatório.");
         }
 
         UserId = userId;

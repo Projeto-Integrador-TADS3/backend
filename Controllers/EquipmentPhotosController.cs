@@ -1,6 +1,5 @@
 namespace Controllers;
 
-using System.ComponentModel.DataAnnotations;
 using Data;
 using DTOs;
 using Microsoft.AspNetCore.Authorization;
@@ -54,7 +53,7 @@ public class EquipmentPhotosController : ControllerBase
         CancellationToken ct)
     {
         var exists = await _context.Equipments.AnyAsync(e => e.Id == equipmentId, ct);
-        if (!exists) return NotFound(new { message = "Equipment not found" });
+        if (!exists) return NotFound(new { message = "Equipamento não encontrado" });
 
         var photos = await _context.EquipmentPhotos
             .Where(p => p.EquipmentId == equipmentId)
@@ -89,22 +88,22 @@ public class EquipmentPhotosController : ControllerBase
         CancellationToken ct = default)
     {
         if (file is null || file.Length == 0)
-            return BadRequest(new { message = "File is required." });
+            return BadRequest(new { message = "Arquivo é obrigatório." });
 
         if (file.Length > MaxFileBytes)
-            return BadRequest(new { message = "File exceeds the 10 MB limit." });
+            return BadRequest(new { message = "Arquivo excede o limite de 10 MB." });
 
         var mime = file.ContentType;
         if (!AllowedMime.Contains(mime))
-            return BadRequest(new { message = "Unsupported format. Use JPG, PNG, or WEBP." });
+            return BadRequest(new { message = "Formato não suportado. Use JPG, PNG ou WEBP." });
 
         var equipment = await _context.Equipments.FirstOrDefaultAsync(e => e.Id == equipmentId, ct);
-        if (equipment is null) return NotFound(new { message = "Equipment not found" });
+        if (equipment is null) return NotFound(new { message = "Equipamento não encontrado" });
 
         var currentCount = await _context.EquipmentPhotos
             .CountAsync(p => p.EquipmentId == equipmentId, ct);
         if (currentCount >= MaxPhotosPerEquipment)
-            return Conflict(new { message = $"Maximum of {MaxPhotosPerEquipment} photos per equipment." });
+            return Conflict(new { message = $"Máximo de {MaxPhotosPerEquipment} fotos por equipamento." });
 
         var ext = MimeToExt.TryGetValue(mime, out var e) ? e : "bin";
         var key = _storage.BuildKey("equipment", equipmentId, ext);
@@ -172,7 +171,7 @@ public class EquipmentPhotosController : ControllerBase
     {
         var photo = await _context.EquipmentPhotos
             .FirstOrDefaultAsync(p => p.Id == photoId && p.EquipmentId == equipmentId, ct);
-        if (photo is null) return NotFound(new { message = "Photo not found" });
+        if (photo is null) return NotFound(new { message = "Foto não encontrada" });
 
         var others = await _context.EquipmentPhotos
             .Where(p => p.EquipmentId == equipmentId && p.IsPrimary && p.Id != photoId)
@@ -193,7 +192,6 @@ public class EquipmentPhotosController : ControllerBase
 
     public class ReorderRequest
     {
-        [Range(0, 99)]
         public int Order { get; set; }
     }
 
@@ -206,9 +204,14 @@ public class EquipmentPhotosController : ControllerBase
         [FromBody] ReorderRequest body,
         CancellationToken ct)
     {
+        if (body.Order < 0 || body.Order > 99)
+        {
+            return BadRequest(new { message = "A ordem deve estar entre 0 e 99." });
+        }
+
         var photo = await _context.EquipmentPhotos
             .FirstOrDefaultAsync(p => p.Id == photoId && p.EquipmentId == equipmentId, ct);
-        if (photo is null) return NotFound(new { message = "Photo not found" });
+        if (photo is null) return NotFound(new { message = "Foto não encontrada" });
 
         photo.Reorder(body.Order);
         await _context.SaveChangesAsync(ct);
@@ -232,7 +235,7 @@ public class EquipmentPhotosController : ControllerBase
     {
         var photo = await _context.EquipmentPhotos
             .FirstOrDefaultAsync(p => p.Id == photoId && p.EquipmentId == equipmentId, ct);
-        if (photo is null) return NotFound(new { message = "Photo not found" });
+        if (photo is null) return NotFound(new { message = "Foto não encontrada" });
 
         photo.SoftDelete();
         await _context.SaveChangesAsync(ct);

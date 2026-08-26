@@ -23,7 +23,11 @@ public class ManufacturerModel : BaseModel
 
     private void SetName(string name)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new ArgumentException("Nome é obrigatório.");
+        }
+
         Name = name.Trim();
     }
 }

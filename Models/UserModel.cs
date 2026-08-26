@@ -54,28 +54,44 @@ public class UserModel : BaseModel
 
     private void SetName(string name)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new ArgumentException("Nome é obrigatório.");
+        }
+
         Name = name.Trim();
     }
 
     private void SetEmail(string email)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(email);
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            throw new ArgumentException("E-mail é obrigatório.");
+        }
+
         Email = email.Trim().ToLowerInvariant();
     }
 
     private void SetCpf(string cpf)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(cpf);
+        if (string.IsNullOrWhiteSpace(cpf))
+        {
+            throw new ArgumentException("CPF é obrigatório.");
+        }
+
         var clean = cpf.Trim().Replace(".", "").Replace("-", "");
         if (clean.Length != 11 || !clean.All(char.IsDigit))
-            throw new ArgumentException("CPF deve conter 11 dígitos numéricos.", nameof(cpf));
+            throw new ArgumentException("CPF deve conter 11 dígitos numéricos.");
         Cpf = clean;
     }
 
     private void SetPasswordHash(string passwordHash)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(passwordHash);
+        if (string.IsNullOrWhiteSpace(passwordHash))
+        {
+            throw new ArgumentException("Hash de senha é obrigatório.");
+        }
+
         PasswordHash = passwordHash.Trim();
     }
 
@@ -83,7 +99,7 @@ public class UserModel : BaseModel
     {
         if (!Enum.IsDefined(typeof(UserRole), role))
         {
-            throw new ArgumentOutOfRangeException(nameof(role));
+            throw new ArgumentException("Papel de usuário inválido.");
         }
 
         Role = role;

@@ -52,7 +52,7 @@ public class ProposalsController : ControllerBase
     public async Task<ActionResult<ProposalDto>> GetById([FromRoute] Guid id)
     {
         var p = await _context.Proposals.Include(x => x.ProposalServices).FirstOrDefaultAsync(x => x.Id == id);
-        if (p == null) return NotFound(new { message = "Proposal not found" });
+        if (p == null) return NotFound(new { message = "Proposta não encontrada" });
 
         var dto = new ProposalDto
         {
@@ -77,18 +77,18 @@ public class ProposalsController : ControllerBase
     {
         // validate client
         var clientExists = await _context.Clients.AnyAsync(c => c.Id == req.ClientId);
-        if (!clientExists) return BadRequest(new { message = "Client not found" });
+        if (!clientExists) return BadRequest(new { message = "Cliente não encontrado" });
 
         if (req.ServiceIds == null || !req.ServiceIds.Any())
         {
-            return BadRequest(new { message = "At least one service is required" });
+            return BadRequest(new { message = "Pelo menos um serviço é obrigatório" });
         }
 
         // load services
         var services = await _context.Services.Where(s => req.ServiceIds.Contains(s.Id)).ToListAsync();
         if (services.Count != req.ServiceIds.Distinct().Count())
         {
-            return BadRequest(new { message = "One or more services not found" });
+            return BadRequest(new { message = "Um ou mais serviços não foram encontrados" });
         }
 
         // determine user id: prefer request value, else try claim
@@ -108,7 +108,7 @@ public class ProposalsController : ControllerBase
 
         if (userId == Guid.Empty)
         {
-            return BadRequest(new { message = "User id not provided or not parsable from token" });
+            return BadRequest(new { message = "ID do usuário não informado ou inválido no token" });
         }
 
         var proposal = new ProposalModel(req.ClientId, userId);
@@ -144,8 +144,8 @@ public class ProposalsController : ControllerBase
     public async Task<ActionResult<ProposalDto>> Approve([FromRoute] Guid id, [FromBody] DTOs.ApproveProposalRequest req)
     {
         var p = await _context.Proposals.Include(x => x.ProposalServices).FirstOrDefaultAsync(x => x.Id == id);
-        if (p == null) return NotFound(new { message = "Proposal not found" });
-        if (req == null || req.ClientId == Guid.Empty) return BadRequest(new { message = "ClientId is required" });
+        if (p == null) return NotFound(new { message = "Proposta não encontrada" });
+        if (req == null || req.ClientId == Guid.Empty) return BadRequest(new { message = "Cliente é obrigatório" });
         if (req.ClientId != p.ClientId) return Forbid();
 
         p.MarkAsApproved();
@@ -173,9 +173,9 @@ public class ProposalsController : ControllerBase
     public async Task<ActionResult<ProposalDto>> Reject([FromRoute] Guid id, [FromBody] DTOs.ApproveProposalRequest req)
     {
         var p = await _context.Proposals.Include(x => x.ProposalServices).FirstOrDefaultAsync(x => x.Id == id);
-        if (p == null) return NotFound(new { message = "Proposal not found" });
+        if (p == null) return NotFound(new { message = "Proposta não encontrada" });
 
-        if (req == null || req.ClientId == Guid.Empty) return BadRequest(new { message = "ClientId is required" });
+        if (req == null || req.ClientId == Guid.Empty) return BadRequest(new { message = "Cliente é obrigatório" });
         if (req.ClientId != p.ClientId) return Forbid();
 
         p.MarkAsRejected();
@@ -206,7 +206,7 @@ public class ProposalsController : ControllerBase
             .Include(p => p.ProposalServices)
             .FirstOrDefaultAsync(p => p.Id == id);
 
-        if (proposal == null) return NotFound(new { message = "Proposal not found" });
+        if (proposal == null) return NotFound(new { message = "Proposta não encontrada" });
 
         _context.Proposals.Remove(proposal);
         await _context.SaveChangesAsync();

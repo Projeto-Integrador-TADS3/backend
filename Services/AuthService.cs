@@ -104,7 +104,7 @@ public class AuthService
         if (existingUser != null)
         {
             _logger.LogWarning("Registration failed: email '{Email}' already exists", email);
-            throw new InvalidOperationException("Email already exists");
+            throw new InvalidOperationException("E-mail já existe");
         }
 
         // Verificar se CPF já existe
@@ -113,14 +113,14 @@ public class AuthService
         if (existingCpf != null)
         {
             _logger.LogWarning("Registration failed: cpf '{Cpf}' already exists", cleanCpf);
-            throw new InvalidOperationException("CPF already exists");
+            throw new InvalidOperationException("CPF já existe");
         }
 
         // Validar senha (mínimo 8 caracteres)
         if (password.Length < 8)
         {
             _logger.LogWarning("Registration failed: password must be at least 8 characters");
-            throw new InvalidOperationException("Password must be at least 8 characters");
+            throw new InvalidOperationException("Senha deve ter no mínimo 8 caracteres");
         }
 
         var passwordHash = _passwordHasher.HashPassword(password);

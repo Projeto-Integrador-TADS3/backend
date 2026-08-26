@@ -23,7 +23,7 @@ public class ProposalServiceModel : BaseModel
     {
         if (proposalId == Guid.Empty)
         {
-            throw new ArgumentException("Proposal is required.", nameof(proposalId));
+            throw new ArgumentException("Proposta é obrigatória.");
         }
 
         ProposalId = proposalId;
@@ -33,7 +33,7 @@ public class ProposalServiceModel : BaseModel
     {
         if (serviceId == Guid.Empty)
         {
-            throw new ArgumentException("Service is required.", nameof(serviceId));
+            throw new ArgumentException("Serviço é obrigatório.");
         }
 
         ServiceId = serviceId;
@@ -43,7 +43,7 @@ public class ProposalServiceModel : BaseModel
     {
         if (priceAtTime < 0m)
         {
-            throw new ArgumentOutOfRangeException(nameof(priceAtTime));
+            throw new ArgumentException("Preço não pode ser negativo.");
         }
 
         PriceAtTime = priceAtTime;

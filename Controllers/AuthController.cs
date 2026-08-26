@@ -39,7 +39,7 @@ public class AuthController : ControllerBase
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
         {
             _logger.LogWarning("Login attempt with invalid input");
-            return BadRequest(new { message = "Email and password are required" });
+            return BadRequest(new { message = "E-mail e senha são obrigatórios" });
         }
 
         var command = new LoginCommand(request.Email, request.Password);
@@ -47,7 +47,7 @@ public class AuthController : ControllerBase
 
         if (result == null)
         {
-            return Unauthorized(new { message = "Invalid email or password" });
+            return Unauthorized(new { message = "E-mail ou senha inválidos" });
         }
 
         return Ok(result);
@@ -92,7 +92,7 @@ public class AuthController : ControllerBase
     {
         if (string.IsNullOrWhiteSpace(request.RefreshToken))
         {
-            return BadRequest(new { message = "Refresh token is required" });
+            return BadRequest(new { message = "Refresh token é obrigatório" });
         }
 
         var command = new Commands.Auth.RefreshTokenCommand(request.RefreshToken, null);
@@ -100,7 +100,7 @@ public class AuthController : ControllerBase
 
         if (result == null)
         {
-            return BadRequest(new { message = "Invalid or expired refresh token" });
+            return BadRequest(new { message = "Refresh token inválido ou expirado" });
         }
 
         return Ok(result);
@@ -126,19 +126,19 @@ public class AuthController : ControllerBase
             string.IsNullOrWhiteSpace(request.Cpf) ||
             string.IsNullOrWhiteSpace(request.Password))
         {
-            return BadRequest(new { message = "Name, email, CPF and password are required" });
+            return BadRequest(new { message = "Nome, e-mail, CPF e senha são obrigatórios" });
         }
 
         // Validar força da senha
         if (request.Password.Length < 8)
         {
-            return BadRequest(new { message = "Password must be at least 8 characters" });
+            return BadRequest(new { message = "Senha deve ter no mínimo 8 caracteres" });
         }
 
         // Validar confirmação de senha (se fornecida)
         if (!string.IsNullOrEmpty(request.ConfirmPassword) && request.Password != request.ConfirmPassword)
         {
-            return BadRequest(new { message = "Passwords do not match" });
+            return BadRequest(new { message = "As senhas não coincidem" });
         }
 
         // Validar formato de email
@@ -147,17 +147,17 @@ public class AuthController : ControllerBase
             var addr = new System.Net.Mail.MailAddress(request.Email);
             if (addr.Address != request.Email)
             {
-                return BadRequest(new { message = "Invalid email format" });
+                return BadRequest(new { message = "Formato de e-mail inválido" });
             }
         }
         catch
         {
-            return BadRequest(new { message = "Invalid email format" });
+            return BadRequest(new { message = "Formato de e-mail inválido" });
         }
 
         if (!Enum.TryParse<UserRole>(request.Role, ignoreCase: true, out var role))
         {
-            return BadRequest(new { message = "Invalid role. Use Admin, Comercial or Engenheiro" });
+            return BadRequest(new { message = "Papel inválido. Use Admin, Comercial ou Engenheiro" });
         }
 
         try
@@ -167,7 +167,7 @@ public class AuthController : ControllerBase
 
             if (result == null)
             {
-                return Conflict(new { message = "Registration failed" });
+                return Conflict(new { message = "Falha no cadastro" });
             }
 
             // Return 201 Created with location to user resource
@@ -177,6 +177,10 @@ public class AuthController : ControllerBase
         catch (InvalidOperationException ex)
         {
             return Conflict(new { message = ex.Message });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
         }
     }
 }

@@ -26,13 +26,21 @@ public class CriticalAnalysisModel : BaseModel
 
     private void SetTitle(string title)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(title);
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            throw new ArgumentException("Título é obrigatório.");
+        }
+
         Title = title.Trim();
     }
 
     private void SetContent(string content)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(content);
+        if (string.IsNullOrWhiteSpace(content))
+        {
+            throw new ArgumentException("Conteúdo é obrigatório.");
+        }
+
         Content = content.Trim();
     }
 }
