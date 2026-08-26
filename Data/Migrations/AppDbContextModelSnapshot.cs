@@ -74,6 +74,10 @@ namespace backend_tads3.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("CriticalAnalysis")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("tinyint(1)")
@@ -97,17 +101,12 @@ namespace backend_tads3.Data.Migrations
                         .HasMaxLength(40)
                         .HasColumnType("varchar(40)");
 
-                    b.Property<string>("RiskAnalysis")
-                        .IsRequired()
-                        .HasColumnType("longtext");
-
                     b.Property<string>("Scope")
                         .HasColumnType("longtext");
 
                     b.Property<string>("Technology")
                         .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("varchar(120)");
+                        .HasColumnType("longtext");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime(6)");

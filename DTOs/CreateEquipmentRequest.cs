@@ -8,6 +8,6 @@ public class CreateEquipmentRequest
     public string Technology { get; set; } = string.Empty;
     public string Requirement { get; set; } = string.Empty;
     public string Scope { get; set; } = string.Empty;
-    public string RiskAnalysis { get; set; } = string.Empty;
+    public string CriticalAnalysis { get; set; } = string.Empty;
     public bool IsActive { get; set; } = true;
 }

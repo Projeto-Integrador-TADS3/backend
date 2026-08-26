@@ -26,7 +26,7 @@ public class EquipmentModelConfiguration : IEntityTypeConfiguration<EquipmentMod
 
         builder.Property(x => x.Technology)
             .IsRequired()
-            .HasMaxLength(120);
+            .HasColumnType("longtext");
 
         builder.Property(x => x.Requirement)
             .IsRequired()
@@ -36,7 +36,7 @@ public class EquipmentModelConfiguration : IEntityTypeConfiguration<EquipmentMod
             .IsRequired(false)
             .HasColumnType("longtext");
 
-        builder.Property(x => x.RiskAnalysis)
+        builder.Property(x => x.CriticalAnalysis)
             .IsRequired()
             .HasColumnType("longtext");
 
