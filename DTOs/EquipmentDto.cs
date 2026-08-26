@@ -9,7 +9,7 @@ public class EquipmentDto
     public string Technology { get; set; } = string.Empty;
     public string Requirement { get; set; } = string.Empty;
     public string Scope { get; set; } = string.Empty;
-    public string CriticalAnalysis { get; set; } = string.Empty;
+    public Guid CriticalAnalysisId { get; set; }
     public bool IsActive { get; set; }
     public List<EquipmentPhotoDto> Photos { get; set; } = new();
 }

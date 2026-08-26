@@ -36,15 +36,15 @@ public class EquipmentModelConfiguration : IEntityTypeConfiguration<EquipmentMod
             .IsRequired(false)
             .HasColumnType("longtext");
 
-        builder.Property(x => x.CriticalAnalysis)
-            .IsRequired()
-            .HasColumnType("longtext");
+        builder.Property(x => x.CriticalAnalysisId)
+            .IsRequired();
 
         builder.Property(x => x.IsActive)
             .IsRequired()
             .HasDefaultValue(true);
 
         builder.HasIndex(x => x.ManufacturerId);
+        builder.HasIndex(x => x.CriticalAnalysisId);
 
         builder.HasMany(x => x.Services)
             .WithOne(x => x.Equipment)
