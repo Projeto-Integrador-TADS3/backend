@@ -66,6 +66,31 @@ namespace backend_tads3.Data.Migrations
                     b.ToTable("Clients", (string)null);
                 });
 
+            modelBuilder.Entity("Models.CriticalAnalysisModel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("longtext");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("CriticalAnalyses", (string)null);
+                });
+
             modelBuilder.Entity("Models.EquipmentModel", b =>
                 {
                     b.Property<Guid>("Id")
@@ -74,9 +99,8 @@ namespace backend_tads3.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
-                    b.Property<string>("CriticalAnalysis")
-                        .IsRequired()
-                        .HasColumnType("longtext");
+                    b.Property<Guid>("CriticalAnalysisId")
+                        .HasColumnType("char(36)");
 
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
@@ -112,6 +136,8 @@ namespace backend_tads3.Data.Migrations
                         .HasColumnType("datetime(6)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("CriticalAnalysisId");
 
                     b.HasIndex("ManufacturerId");
 
@@ -385,11 +411,19 @@ namespace backend_tads3.Data.Migrations
 
             modelBuilder.Entity("Models.EquipmentModel", b =>
                 {
+                    b.HasOne("Models.CriticalAnalysisModel", "CriticalAnalysis")
+                        .WithMany("Equipments")
+                        .HasForeignKey("CriticalAnalysisId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("Models.ManufacturerModel", "Manufacturer")
                         .WithMany("Equipments")
                         .HasForeignKey("ManufacturerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("CriticalAnalysis");
 
                     b.Navigation("Manufacturer");
                 });
@@ -468,6 +502,11 @@ namespace backend_tads3.Data.Migrations
             modelBuilder.Entity("Models.ClientModel", b =>
                 {
                     b.Navigation("Proposals");
+                });
+
+            modelBuilder.Entity("Models.CriticalAnalysisModel", b =>
+                {
+                    b.Navigation("Equipments");
                 });
 
             modelBuilder.Entity("Models.EquipmentModel", b =>

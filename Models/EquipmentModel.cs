@@ -9,14 +9,15 @@ public class EquipmentModel : BaseModel
     public string Technology { get; private set; } = string.Empty;
     public string Requirement { get; private set; } = string.Empty;
     public string Scope { get; private set; } = string.Empty;
-    public string CriticalAnalysis { get; private set; } = string.Empty;
+    public Guid CriticalAnalysisId { get; private set; }
+    public CriticalAnalysisModel? CriticalAnalysis { get; private set; }
     public bool IsActive { get; private set; } = true;
 
     public ICollection<ServiceModel> Services { get; private set; } = new List<ServiceModel>();
 
     public ICollection<EquipmentPhotoModel> Photos { get; private set; } = new List<EquipmentPhotoModel>();
 
-    public EquipmentModel(string name, Guid manufacturerId, string model, string technology, string requirement, string scope, string criticalAnalysis, bool isActive = true)
+    public EquipmentModel(string name, Guid manufacturerId, string model, string technology, string requirement, string scope, Guid criticalAnalysisId, bool isActive = true)
     {
         SetName(name);
         SetManufacturerId(manufacturerId);
@@ -24,7 +25,7 @@ public class EquipmentModel : BaseModel
         SetTechnology(technology);
         SetRequirement(requirement);
         SetScope(scope);
-        SetCriticalAnalysis(criticalAnalysis);
+        SetCriticalAnalysisId(criticalAnalysisId);
         IsActive = isActive;
     }
 
@@ -32,7 +33,7 @@ public class EquipmentModel : BaseModel
     {
     }
 
-    public void UpdateDetails(string name, Guid manufacturerId, string model, string technology, string requirement, string scope, string criticalAnalysis)
+    public void UpdateDetails(string name, Guid manufacturerId, string model, string technology, string requirement, string scope, Guid criticalAnalysisId)
     {
         SetName(name);
         SetManufacturerId(manufacturerId);
@@ -40,7 +41,7 @@ public class EquipmentModel : BaseModel
         SetTechnology(technology);
         SetRequirement(requirement);
         SetScope(scope);
-        SetCriticalAnalysis(criticalAnalysis);
+        SetCriticalAnalysisId(criticalAnalysisId);
         Touch();
     }
 
@@ -84,10 +85,14 @@ public class EquipmentModel : BaseModel
         Technology = technology.Trim();
     }
 
-    private void SetCriticalAnalysis(string criticalAnalysis)
+    private void SetCriticalAnalysisId(Guid criticalAnalysisId)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(criticalAnalysis);
-        CriticalAnalysis = criticalAnalysis.Trim();
+        if (criticalAnalysisId == Guid.Empty)
+        {
+            throw new ArgumentException("Critical analysis is required.", nameof(criticalAnalysisId));
+        }
+
+        CriticalAnalysisId = criticalAnalysisId;
     }
 
     private void SetRequirement(string requirement)

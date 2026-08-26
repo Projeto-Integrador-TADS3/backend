@@ -8,6 +8,6 @@ public class UpdateEquipmentRequest
     public string Technology { get; set; } = string.Empty;
     public string Requirement { get; set; } = string.Empty;
     public string Scope { get; set; } = string.Empty;
-    public string CriticalAnalysis { get; set; } = string.Empty;
+    public Guid CriticalAnalysisId { get; set; }
     public bool IsActive { get; set; } = true;
 }

@@ -79,11 +79,14 @@ public class EquipmentController : ControllerBase
             // validate manufacturer exists
             var manufacturer = await _context.Manufacturers.FindAsync(req.ManufacturerId);
             if (manufacturer == null) return BadRequest(new { message = "Manufacturer not found" });
+            // validate critical analysis exists
+            var criticalAnalysis = await _context.CriticalAnalyses.FindAsync(req.CriticalAnalysisId);
+            if (criticalAnalysis == null) return BadRequest(new { message = "Critical analysis not found" });
             // check duplicates (same name, manufacturer, model)
             var exists = _context.Equipments.Any(e => e.Name == req.Name && e.ManufacturerId == req.ManufacturerId && e.Model == req.Model);
             if (exists) return BadRequest(new { message = "Equipment already exists" });
 
-            var entity = new EquipmentModel(req.Name, req.ManufacturerId, req.Model, req.Technology, req.Requirement, req.Scope, req.CriticalAnalysis, req.IsActive);
+            var entity = new EquipmentModel(req.Name, req.ManufacturerId, req.Model, req.Technology, req.Requirement, req.Scope, req.CriticalAnalysisId, req.IsActive);
             _context.Equipments.Add(entity);
             await _context.SaveChangesAsync();
 
@@ -112,9 +115,12 @@ public class EquipmentController : ControllerBase
         var manufacturer = await _context.Manufacturers.FindAsync(req.ManufacturerId);
         if (manufacturer == null) return BadRequest(new { message = "Manufacturer not found" });
 
+        var criticalAnalysis = await _context.CriticalAnalyses.FindAsync(req.CriticalAnalysisId);
+        if (criticalAnalysis == null) return BadRequest(new { message = "Critical analysis not found" });
+
         try
         {
-            entity.UpdateDetails(req.Name, req.ManufacturerId, req.Model, req.Technology, req.Requirement, req.Scope, req.CriticalAnalysis);
+            entity.UpdateDetails(req.Name, req.ManufacturerId, req.Model, req.Technology, req.Requirement, req.Scope, req.CriticalAnalysisId);
             if (req.IsActive != entity.IsActive)
             {
                 if (req.IsActive) entity.Activate();
@@ -198,7 +204,7 @@ public class EquipmentController : ControllerBase
             Technology = eq.Technology,
             Requirement = eq.Requirement,
             Scope = eq.Scope,
-            CriticalAnalysis = eq.CriticalAnalysis,
+            CriticalAnalysisId = eq.CriticalAnalysisId,
             IsActive = eq.IsActive,
             Photos = photos
         };
