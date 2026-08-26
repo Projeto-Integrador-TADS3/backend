@@ -60,6 +60,14 @@ public class CriticalAnalysesController : ControllerBase
     [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
     public async Task<ActionResult<CriticalAnalysisDto>> Create([FromBody] CreateCriticalAnalysisRequest req)
     {
+        if (string.IsNullOrWhiteSpace(req.Title))
+        {
+            return BadRequest(new { message = "Title is required" });
+        }
+
+        var exists = await _context.CriticalAnalyses.AnyAsync(x => x.Title == req.Title.Trim());
+        if (exists) return BadRequest(new { message = "Critical analysis with this title already exists" });
+
         try
         {
             var entity = new CriticalAnalysisModel(req.Title, req.Content);
@@ -90,6 +98,15 @@ public class CriticalAnalysesController : ControllerBase
     {
         var entity = await _context.CriticalAnalyses.FindAsync(id);
         if (entity == null) return NotFound(new { message = "Critical analysis not found" });
+
+        if (string.IsNullOrWhiteSpace(req.Title))
+        {
+            return BadRequest(new { message = "Title is required" });
+        }
+
+        var normalizedTitle = req.Title.Trim();
+        var exists = await _context.CriticalAnalyses.AnyAsync(x => x.Id != id && x.Title == normalizedTitle);
+        if (exists) return BadRequest(new { message = "Critical analysis with this title already exists" });
 
         try
         {
