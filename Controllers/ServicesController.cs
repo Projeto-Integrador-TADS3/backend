@@ -5,7 +5,9 @@ using Microsoft.AspNetCore.Authorization;
 using Data;
 using DTOs;
 using Models;
+using Models.Enums;
 using Microsoft.EntityFrameworkCore;
+using Utils;
 
 [ApiController]
 [Route("api/[controller]")]
@@ -36,7 +38,7 @@ public class ServicesController : ControllerBase
             Id = svc.Id,
             EquipmentId = svc.EquipmentId,
             Description = svc.Description,
-            Price = svc.Price,
+            Price = PriceRedaction.Redact(svc.Price, User),
             DeadlineDays = svc.DeadlineDays,
             Type = svc.Type
         });
@@ -57,7 +59,7 @@ public class ServicesController : ControllerBase
             Id = svc.Id,
             EquipmentId = svc.EquipmentId,
             Description = svc.Description,
-            Price = svc.Price,
+            Price = PriceRedaction.Redact(svc.Price, User),
             DeadlineDays = svc.DeadlineDays,
             Type = svc.Type
         };
@@ -71,6 +73,18 @@ public class ServicesController : ControllerBase
     [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
     public async Task<ActionResult<ServiceDto>> Create([FromBody] CreateServiceRequest req)
     {
+        var isAdmin = User.IsInRole("Admin");
+        var isComercial = User.IsInRole("Comercial");
+        var isEngenheiro = User.IsInRole("Engenheiro");
+
+        if (req.Type == ServiceType.Interno && !isComercial && !isAdmin)
+            return Forbid();
+
+        if (req.Type == ServiceType.Externo && !isEngenheiro && !isComercial && !isAdmin)
+            return Forbid();
+
+        var price = isEngenheiro && !isComercial && !isAdmin ? 0m : req.Price;
+
         try
         {
             // check equipment
@@ -80,7 +94,7 @@ public class ServicesController : ControllerBase
             var exists = _context.Services.Any(s => s.EquipmentId == req.EquipmentId && s.Description == req.Description);
             if (exists) return BadRequest(new { message = "Service already exists for this equipment" });
 
-            var entity = new ServiceModel(req.EquipmentId, req.Description, req.Price, req.DeadlineDays, req.Type);
+            var entity = new ServiceModel(req.EquipmentId, req.Description, price, req.DeadlineDays, req.Type);
             _context.Services.Add(entity);
             await _context.SaveChangesAsync();
 
@@ -89,7 +103,7 @@ public class ServicesController : ControllerBase
                 Id = entity.Id,
                 EquipmentId = entity.EquipmentId,
                 Description = entity.Description,
-                Price = entity.Price,
+                Price = PriceRedaction.Redact(entity.Price, User),
                 DeadlineDays = entity.DeadlineDays,
                 Type = entity.Type
             };
@@ -112,9 +126,25 @@ public class ServicesController : ControllerBase
         var entity = await _context.Services.FindAsync(id);
         if (entity == null) return NotFound(new { message = "Service not found" });
 
+        var isAdmin = User.IsInRole("Admin");
+        var isComercial = User.IsInRole("Comercial");
+        var isEngenheiro = User.IsInRole("Engenheiro");
+        var isEngenheiroOnly = isEngenheiro && !isComercial && !isAdmin;
+
+        if (isEngenheiroOnly && entity.Type != ServiceType.Externo)
+            return Forbid();
+
         try
         {
-            entity.UpdateDetails(req.Description, req.Price, req.DeadlineDays, req.Type);
+            if (isEngenheiroOnly)
+            {
+                entity.UpdateDetails(req.Description, entity.Price, req.DeadlineDays, entity.Type);
+            }
+            else
+            {
+                entity.UpdateDetails(req.Description, req.Price, req.DeadlineDays, req.Type);
+            }
+
             await _context.SaveChangesAsync();
 
             var dto = new ServiceDto
@@ -122,7 +152,7 @@ public class ServicesController : ControllerBase
                 Id = entity.Id,
                 EquipmentId = entity.EquipmentId,
                 Description = entity.Description,
-                Price = entity.Price,
+                Price = PriceRedaction.Redact(entity.Price, User),
                 DeadlineDays = entity.DeadlineDays,
                 Type = entity.Type
             };

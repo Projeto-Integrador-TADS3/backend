@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Models.Enums;
+using Utils;
 
 [ApiController]
 [Route("api/[controller]")]
@@ -57,9 +58,9 @@ public class DashboardController : ControllerBase
             IssuedProposals = proposals.Count(p => p.Status == ProposalStatus.Emitida),
             ApprovedProposals = approvedProposals.Count,
             RejectedProposals = proposals.Count(p => p.Status == ProposalStatus.Reprovada),
-            TotalRevenue = proposals.Sum(p => p.TotalPrice),
-            ApprovedRevenue = approvedProposals.Sum(p => p.TotalPrice),
-            AverageTicket = proposals.Count == 0 ? 0m : proposals.Average(p => p.TotalPrice),
+            TotalRevenue = PriceRedaction.Redact(proposals.Sum(p => p.TotalPrice), User),
+            ApprovedRevenue = PriceRedaction.Redact(approvedProposals.Sum(p => p.TotalPrice), User),
+            AverageTicket = PriceRedaction.Redact(proposals.Count == 0 ? 0m : proposals.Average(p => p.TotalPrice), User),
             TotalClients = await _context.Clients.CountAsync(),
             TotalEquipments = totalEquipments,
             ActiveEquipments = activeEquipments,
@@ -74,7 +75,7 @@ public class DashboardController : ControllerBase
                     Status = (int)group.Key,
                     Label = group.Key.ToString(),
                     Count = group.Count(),
-                    Revenue = group.Sum(p => p.TotalPrice)
+                    Revenue = PriceRedaction.Redact(group.Sum(p => p.TotalPrice), User)
                 })
                 .ToList(),
             MonthlyRevenue = proposals
@@ -86,7 +87,7 @@ public class DashboardController : ControllerBase
                 {
                     Month = $"{group.Key.Month:00}/{group.Key.Year}",
                     Count = group.Count(),
-                    Revenue = group.Sum(p => p.TotalPrice)
+                    Revenue = PriceRedaction.Redact(group.Sum(p => p.TotalPrice), User)
                 })
                 .ToList(),
             EquipmentsByManufacturer = equipmentsByManufacturer
@@ -104,7 +105,7 @@ public class DashboardController : ControllerBase
                     UserId = p.UserId,
                     UserName = p.User?.Name ?? string.Empty,
                     Status = (int)p.Status,
-                    TotalPrice = p.TotalPrice,
+                    TotalPrice = PriceRedaction.Redact(p.TotalPrice, User),
                     CreatedAt = p.CreatedAt,
                     ItemsCount = p.ProposalServices.Count
                 })
