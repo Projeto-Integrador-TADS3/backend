@@ -9,6 +9,7 @@ public class ProposalModel : BaseModel
     public Guid UserId { get; private set; }
     public UserModel? User { get; private set; }
     public ProposalStatus Status { get; private set; }
+    public ProposalStage Stage { get; private set; }
     public decimal TotalPrice { get; private set; }
 
     public ICollection<ProposalServiceModel> ProposalServices { get; private set; } = new List<ProposalServiceModel>();
@@ -18,6 +19,7 @@ public class ProposalModel : BaseModel
         SetClientId(clientId);
         SetUserId(userId);
         Status = ProposalStatus.Emitida;
+        Stage = ProposalStage.EmAnalise;
         TotalPrice = 0m;
     }
 
@@ -60,6 +62,17 @@ public class ProposalModel : BaseModel
     public void MarkAsRejected()
     {
         UpdateStatus(ProposalStatus.Reprovada);
+    }
+
+    public void UpdateStage(ProposalStage stage)
+    {
+        if (!Enum.IsDefined(typeof(ProposalStage), stage))
+        {
+            throw new ArgumentException("Estágio de proposta inválido.");
+        }
+
+        Stage = stage;
+        Touch();
     }
 
     public void UpdateClient(Guid clientId)

@@ -37,6 +37,7 @@ public class ProposalsController : ControllerBase
             ClientId = p.ClientId,
             UserId = p.UserId,
             Status = p.Status,
+            Stage = p.Stage,
             TotalPrice = PriceRedaction.Redact(p.TotalPrice, User),
             CreatedAt = p.CreatedAt,
             UpdatedAt = p.UpdatedAt,
@@ -60,6 +61,7 @@ public class ProposalsController : ControllerBase
             ClientId = p.ClientId,
             UserId = p.UserId,
             Status = p.Status,
+            Stage = p.Stage,
             TotalPrice = PriceRedaction.Redact(p.TotalPrice, User),
             CreatedAt = p.CreatedAt,
             UpdatedAt = p.UpdatedAt,
@@ -128,6 +130,7 @@ public class ProposalsController : ControllerBase
             ClientId = proposal.ClientId,
             UserId = proposal.UserId,
             Status = proposal.Status,
+            Stage = proposal.Stage,
             TotalPrice = proposal.TotalPrice,
             CreatedAt = proposal.CreatedAt,
             UpdatedAt = proposal.UpdatedAt,
@@ -157,6 +160,7 @@ public class ProposalsController : ControllerBase
             ClientId = p.ClientId,
             UserId = p.UserId,
             Status = p.Status,
+            Stage = p.Stage,
             TotalPrice = p.TotalPrice,
             CreatedAt = p.CreatedAt,
             UpdatedAt = p.UpdatedAt,
@@ -187,10 +191,48 @@ public class ProposalsController : ControllerBase
             ClientId = p.ClientId,
             UserId = p.UserId,
             Status = p.Status,
+            Stage = p.Stage,
             TotalPrice = p.TotalPrice,
             CreatedAt = p.CreatedAt,
             UpdatedAt = p.UpdatedAt,
             Items = p.ProposalServices.Select(ps => new ProposalServiceDto { ServiceId = ps.ServiceId, PriceAtTime = ps.PriceAtTime }).ToList()
+        };
+
+        return Ok(dto);
+    }
+
+    [HttpPut("{id}/stage")]
+    [Authorize(Roles = "Comercial,Admin,Engenheiro")]
+    [ProducesResponseType(statusCode: 200, type: typeof(ProposalDto))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    public async Task<ActionResult<ProposalDto>> UpdateStage([FromRoute] Guid id, [FromBody] UpdateProposalStageRequest req)
+    {
+        var p = await _context.Proposals.Include(x => x.ProposalServices).FirstOrDefaultAsync(x => x.Id == id);
+        if (p == null) return NotFound(new { message = "Proposta não encontrada" });
+
+        try
+        {
+            p.UpdateStage(req.Stage);
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+
+        await _context.SaveChangesAsync();
+
+        var dto = new ProposalDto
+        {
+            Id = p.Id,
+            ClientId = p.ClientId,
+            UserId = p.UserId,
+            Status = p.Status,
+            Stage = p.Stage,
+            TotalPrice = PriceRedaction.Redact(p.TotalPrice, User),
+            CreatedAt = p.CreatedAt,
+            UpdatedAt = p.UpdatedAt,
+            Items = p.ProposalServices.Select(ps => new ProposalServiceDto { ServiceId = ps.ServiceId, PriceAtTime = PriceRedaction.Redact(ps.PriceAtTime, User) }).ToList()
         };
 
         return Ok(dto);

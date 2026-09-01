@@ -142,7 +142,9 @@ public class ServicesController : ControllerBase
             }
             else
             {
-                entity.UpdateDetails(req.Description, req.Price, req.DeadlineDays, req.Type);
+                // Prazo de serviços Externo é definido pelo Engenheiro; Comercial/Admin não o sobrescrevem.
+                var deadlineDays = entity.Type == ServiceType.Externo ? entity.DeadlineDays : req.DeadlineDays;
+                entity.UpdateDetails(req.Description, req.Price, deadlineDays, req.Type);
             }
 
             await _context.SaveChangesAsync();

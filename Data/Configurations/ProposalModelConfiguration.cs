@@ -24,6 +24,11 @@ public class ProposalModelConfiguration : IEntityTypeConfiguration<ProposalModel
             .HasConversion<string>()
             .HasMaxLength(20);
 
+        builder.Property(x => x.Stage)
+            .IsRequired()
+            .HasConversion<string>()
+            .HasMaxLength(30);
+
         builder.Property(x => x.TotalPrice)
             .IsRequired()
             .HasPrecision(18, 2);

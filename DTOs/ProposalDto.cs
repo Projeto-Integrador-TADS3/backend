@@ -15,6 +15,7 @@ public class ProposalDto
     public Guid ClientId { get; set; }
     public Guid UserId { get; set; }
     public ProposalStatus Status { get; set; }
+    public ProposalStage Stage { get; set; }
     public decimal TotalPrice { get; set; }
     public DateTime CreatedAt { get; set; }
     public DateTime? UpdatedAt { get; set; }
