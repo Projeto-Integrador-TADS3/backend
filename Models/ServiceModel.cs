@@ -7,17 +7,23 @@ public class ServiceModel : BaseModel
     public Guid EquipmentId { get; private set; }
     public EquipmentModel? Equipment { get; private set; }
     public string Description { get; private set; } = string.Empty;
+    // Price is the final weighted price used by proposals. It remains persisted for backwards compatibility.
     public decimal Price { get; private set; }
+    public decimal BasePrice { get; private set; }
+    public decimal FinancialPrice { get; private set; }
+    public decimal CommercialPrice { get; private set; }
+    public decimal CommercialWeight { get; private set; }
     public int DeadlineDays { get; private set; }
     public ServiceType Type { get; private set; }
 
     public ICollection<ProposalServiceModel> ProposalServices { get; private set; } = new List<ProposalServiceModel>();
+    public ICollection<ServiceRoleHourModel> RoleHours { get; private set; } = new List<ServiceRoleHourModel>();
 
     public ServiceModel(Guid equipmentId, string description, decimal price, int deadlineDays, ServiceType type)
     {
         SetEquipmentId(equipmentId);
         SetDescription(description);
-        SetPrice(price);
+        SetLegacyPricing(price);
         SetDeadlineDays(deadlineDays);
         SetType(type);
     }
@@ -29,9 +35,61 @@ public class ServiceModel : BaseModel
     public void UpdateDetails(string description, decimal price, int deadlineDays, ServiceType type)
     {
         SetDescription(description);
-        SetPrice(price);
+        SetLegacyPricing(price);
         SetDeadlineDays(deadlineDays);
         SetType(type);
+        Touch();
+    }
+
+    public void UpdateOperationalDetails(string description, int deadlineDays)
+    {
+        SetDescription(description);
+        SetDeadlineDays(deadlineDays);
+        Touch();
+    }
+
+    public void UpdatePricing(decimal financialPrice, decimal commercialPrice, decimal commercialWeight)
+    {
+        SetNonNegative(financialPrice, "Preço financeiro");
+        SetNonNegative(commercialPrice, "Preço comercial");
+
+        if (commercialWeight < 0m || commercialWeight > 100m)
+        {
+            throw new ArgumentException("O peso comercial deve estar entre 0 e 100.");
+        }
+
+        FinancialPrice = financialPrice;
+        CommercialPrice = commercialPrice;
+        CommercialWeight = commercialWeight;
+        RecalculatePricing();
+        Touch();
+    }
+
+    public ServiceRoleHourModel AddRoleHour(string role, decimal hours, decimal hourlyRate)
+    {
+        var roleHour = new ServiceRoleHourModel(Id, role, hours, hourlyRate);
+        if (RoleHours.Any(item => string.Equals(item.Role, roleHour.Role, StringComparison.OrdinalIgnoreCase)))
+        {
+            throw new ArgumentException("Já existe uma composição para este cargo no serviço.");
+        }
+
+        RoleHours.Add(roleHour);
+        RecalculatePricing(recalculateBasePrice: true);
+        Touch();
+        return roleHour;
+    }
+
+    public void ReplaceRoleHours(IEnumerable<(string Role, decimal Hours, decimal HourlyRate)> roleHours)
+    {
+        ArgumentNullException.ThrowIfNull(roleHours);
+
+        RoleHours.Clear();
+        foreach (var roleHour in roleHours)
+        {
+            AddRoleHour(roleHour.Role, roleHour.Hours, roleHour.HourlyRate);
+        }
+
+        RecalculatePricing(recalculateBasePrice: true);
         Touch();
     }
 
@@ -61,14 +119,38 @@ public class ServiceModel : BaseModel
         Description = description.Trim();
     }
 
-    private void SetPrice(decimal price)
+    private void SetLegacyPricing(decimal price)
     {
-        if (price < 0m)
+        SetNonNegative(price, "Preço");
+        BasePrice = price;
+        FinancialPrice = price;
+        CommercialPrice = price;
+        CommercialWeight = 100m;
+        Price = price;
+    }
+
+    private void RecalculatePricing(bool recalculateBasePrice = false)
+    {
+        // Existing services may not have a role-hour composition yet. Preserve
+        // their migrated legacy base price until a composition is supplied.
+        if (recalculateBasePrice || RoleHours.Count > 0)
         {
-            throw new ArgumentException("Preço não pode ser negativo.");
+            BasePrice = Math.Round(RoleHours.Sum(item => item.BasePrice), 2, MidpointRounding.AwayFromZero);
         }
 
-        Price = price;
+        var financialWeight = 1m - CommercialWeight / 100m;
+        Price = Math.Round(
+            FinancialPrice * financialWeight + CommercialPrice * (CommercialWeight / 100m),
+            2,
+            MidpointRounding.AwayFromZero);
+    }
+
+    private static void SetNonNegative(decimal value, string fieldName)
+    {
+        if (value < 0m)
+        {
+            throw new ArgumentException($"{fieldName} não pode ser negativo.");
+        }
     }
 
     private void SetDeadlineDays(int deadlineDays)

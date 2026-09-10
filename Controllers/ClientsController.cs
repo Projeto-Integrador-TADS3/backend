@@ -20,71 +20,63 @@ public class ClientsController : ControllerBase
     }
 
     [HttpGet]
-    [ProducesResponseType(statusCode:200, type: typeof(IEnumerable<ClientDto>))]
+    [ProducesResponseType(statusCode: 200, type: typeof(IEnumerable<ClientDto>))]
     public async Task<ActionResult<IEnumerable<ClientDto>>> GetAll()
     {
-        var items = await _context.Clients.AsNoTracking().ToListAsync();
-        var dtos = items.Select(c => new ClientDto
-        {
-            Id = c.Id,
-            Name = c.Name,
-            Cnpj = c.Cnpj,
-            Email = c.Email,
-            Phone = c.Phone,
-            Address = c.Address
-        });
+        var items = await _context.Companies
+            .Include(c => c.Contacts)
+            .AsNoTracking()
+            .OrderBy(c => c.Name)
+            .ToListAsync();
 
-        return Ok(dtos);
+        return Ok(items.Select(ToDto));
     }
 
     [HttpGet("{id}")]
-    [ProducesResponseType(statusCode:200, type: typeof(ClientDto))]
-    [ProducesResponseType(statusCode:404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 200, type: typeof(ClientDto))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
     public async Task<ActionResult<ClientDto>> GetById([FromRoute] Guid id)
     {
-        var c = await _context.Clients.FindAsync(id);
-        if (c == null) return NotFound(new { message = "Cliente não encontrado" });
+        var company = await _context.Companies
+            .Include(c => c.Contacts)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(c => c.Id == id);
 
-        var dto = new ClientDto
-        {
-            Id = c.Id,
-            Name = c.Name,
-            Cnpj = c.Cnpj,
-            Email = c.Email,
-            Phone = c.Phone,
-            Address = c.Address
-        };
-
-        return Ok(dto);
+        return company == null
+            ? NotFound(new { message = "Cliente não encontrado" })
+            : Ok(ToDto(company));
     }
 
     [HttpPost]
     [Authorize]
-    [ProducesResponseType(statusCode:201, type: typeof(ClientDto))]
-    [ProducesResponseType(statusCode:400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 201, type: typeof(ClientDto))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
     public async Task<ActionResult<ClientDto>> Create([FromBody] CreateClientRequest req)
     {
         try
         {
-            // duplicate CNPJ check
-            var exists = await _context.Clients.AnyAsync(x => x.Cnpj == req.Cnpj);
-            if (exists) return BadRequest(new { message = "Já existe um cliente com este CNPJ" });
+            var cnpj = req.Cnpj.Trim();
+            if (await _context.Companies.AnyAsync(x => x.Cnpj == cnpj))
+            {
+                return BadRequest(new { message = "Já existe uma empresa com este CNPJ" });
+            }
 
-            var entity = new ClientModel(req.Name, req.Cnpj, req.Email, req.Phone, req.Address);
-            _context.Clients.Add(entity);
+            var company = new CompanyModel(req.Name, cnpj, req.Address);
+            var contacts = req.Contacts ?? LegacyContact(req);
+            if (contacts.Count == 0)
+            {
+                return BadRequest(new { message = "Cadastre pelo menos um contato para a empresa" });
+            }
+
+            foreach (var contact in contacts)
+            {
+                company.AddContact(contact.Name, contact.Email, contact.Phone, contact.Role);
+            }
+
+            _context.Companies.Add(company);
             await _context.SaveChangesAsync();
 
-            var dto = new ClientDto
-            {
-                Id = entity.Id,
-                Name = entity.Name,
-                Cnpj = entity.Cnpj,
-                Email = entity.Email,
-                Phone = entity.Phone,
-                Address = entity.Address
-            };
-
-            return CreatedAtAction(nameof(GetById), new { id = dto.Id }, dto);
+            return CreatedAtAction(nameof(GetById), new { id = company.Id }, ToDto(company));
         }
         catch (ArgumentException ex)
         {
@@ -94,37 +86,40 @@ public class ClientsController : ControllerBase
 
     [HttpPut("{id}")]
     [Authorize]
-    [ProducesResponseType(statusCode:200, type: typeof(ClientDto))]
-    [ProducesResponseType(statusCode:400, type: typeof(ProblemDetails))]
-    [ProducesResponseType(statusCode:404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 200, type: typeof(ClientDto))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
     public async Task<ActionResult<ClientDto>> Update([FromRoute] Guid id, [FromBody] UpdateClientRequest req)
     {
-        var entity = await _context.Clients.FindAsync(id);
-        if (entity == null) return NotFound(new { message = "Cliente não encontrado" });
-
-        // if cnpj changed, check duplicates
-        if (!string.Equals(entity.Cnpj, req.Cnpj, StringComparison.OrdinalIgnoreCase))
+        var company = await _context.Companies
+            .Include(c => c.Contacts)
+            .FirstOrDefaultAsync(c => c.Id == id);
+        if (company == null)
         {
-            var dup = await _context.Clients.AnyAsync(x => x.Cnpj == req.Cnpj && x.Id != id);
-            if (dup) return BadRequest(new { message = "Já existe outro cliente com este CNPJ" });
+            return NotFound(new { message = "Cliente não encontrado" });
+        }
+
+        var cnpj = req.Cnpj.Trim();
+        if (!string.Equals(company.Cnpj, cnpj, StringComparison.OrdinalIgnoreCase)
+            && await _context.Companies.AnyAsync(x => x.Cnpj == cnpj && x.Id != id))
+        {
+            return BadRequest(new { message = "Já existe outra empresa com este CNPJ" });
         }
 
         try
         {
-            entity.UpdateContactInfo(req.Name, req.Cnpj, req.Email, req.Phone, req.Address);
-            await _context.SaveChangesAsync();
-
-            var dto = new ClientDto
+            company.UpdateDetails(req.Name, cnpj, req.Address);
+            if (req.Contacts != null)
             {
-                Id = entity.Id,
-                Name = entity.Name,
-                Cnpj = entity.Cnpj,
-                Email = entity.Email,
-                Phone = entity.Phone,
-                Address = entity.Address
-            };
+                SyncContacts(company, req.Contacts, _context);
+            }
+            else if (!string.IsNullOrWhiteSpace(req.Email) || !string.IsNullOrWhiteSpace(req.Phone))
+            {
+                SyncLegacyContact(company, req.Name, req.Email, req.Phone);
+            }
 
-            return Ok(dto);
+            await _context.SaveChangesAsync();
+            return Ok(ToDto(company));
         }
         catch (ArgumentException ex)
         {
@@ -134,21 +129,124 @@ public class ClientsController : ControllerBase
 
     [HttpDelete("{id}")]
     [Authorize]
-    [ProducesResponseType(statusCode:204)]
-    [ProducesResponseType(statusCode:404, type: typeof(ProblemDetails))]
-    [ProducesResponseType(statusCode:400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 204)]
+    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
     public async Task<IActionResult> Delete([FromRoute] Guid id)
     {
-        var entity = await _context.Clients.Include(c => c.Proposals).FirstOrDefaultAsync(c => c.Id == id);
-        if (entity == null) return NotFound(new { message = "Cliente não encontrado" });
+        var company = await _context.Companies
+            .Include(c => c.Proposals)
+            .FirstOrDefaultAsync(c => c.Id == id);
+        if (company == null)
+        {
+            return NotFound(new { message = "Cliente não encontrado" });
+        }
 
-        if (entity.Proposals.Any())
+        if (company.Proposals.Any())
         {
             return BadRequest(new { message = "Não é possível excluir cliente com propostas existentes" });
         }
 
-        _context.Clients.Remove(entity);
+        _context.Companies.Remove(company);
         await _context.SaveChangesAsync();
         return NoContent();
+    }
+
+    internal static void SyncContacts(CompanyModel company, IEnumerable<ContactRequest> requests, AppDbContext? context = null)
+    {
+        var items = requests.ToList();
+        var requestedIds = items.Where(x => x.Id.HasValue).Select(x => x.Id!.Value).ToHashSet();
+        if (items.Count == 0)
+        {
+            throw new ArgumentException("A empresa deve ter pelo menos um contato.");
+        }
+
+        var existingIds = company.Contacts.Select(x => x.Id).ToHashSet();
+        if (requestedIds.Any(id => !existingIds.Contains(id)))
+        {
+            throw new ArgumentException("Um ou mais contatos não pertencem a este cliente.");
+        }
+
+        var toRemove = company.Contacts.Where(x => !requestedIds.Contains(x.Id)).ToList();
+        foreach (var contact in toRemove)
+        {
+            context?.Contacts.Remove(contact);
+            company.Contacts.Remove(contact);
+        }
+
+        foreach (var request in items)
+        {
+            var contact = request.Id.HasValue
+                ? company.Contacts.FirstOrDefault(x => x.Id == request.Id.Value)
+                : null;
+
+            if (contact == null)
+            {
+                company.AddContact(request.Name, request.Email, request.Phone, request.Role);
+            }
+            else
+            {
+                contact.UpdateDetails(request.Name, request.Email, request.Phone, request.Role);
+            }
+        }
+
+        company.Touch();
+    }
+
+    private static List<ContactRequest> LegacyContact(CreateClientRequest request)
+    {
+        return [new ContactRequest
+        {
+            Name = request.Name,
+            Email = request.Email,
+            Phone = request.Phone,
+            Role = "Principal"
+        }];
+    }
+
+    private static void SyncLegacyContact(CompanyModel company, string name, string email, string phone)
+    {
+        var contact = company.Contacts.OrderBy(x => x.CreatedAt).FirstOrDefault();
+        if (contact == null)
+        {
+            company.AddContact(name, email, phone, "Principal");
+        }
+        else
+        {
+            contact.UpdateDetails(name, email, phone, contact.Role);
+        }
+    }
+
+    internal static ClientDto ToDto(CompanyModel company)
+    {
+        var contacts = company.Contacts
+            .OrderBy(x => x.CreatedAt)
+            .Select(ToDto)
+            .ToList();
+        var primary = contacts.FirstOrDefault();
+
+        return new ClientDto
+        {
+            Id = company.Id,
+            Name = company.Name,
+            Cnpj = company.Cnpj,
+            Email = primary?.Email ?? string.Empty,
+            Phone = primary?.Phone ?? string.Empty,
+            Address = company.Address,
+            Contacts = contacts
+        };
+    }
+
+    internal static ContactDto ToDto(ContactModel contact)
+    {
+        return new ContactDto
+        {
+            Id = contact.Id,
+            CompanyId = contact.CompanyId,
+            Name = contact.Name,
+            Email = contact.Email,
+            Phone = contact.Phone,
+            Role = contact.Role
+        };
     }
 }

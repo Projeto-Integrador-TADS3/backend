@@ -131,6 +131,7 @@ builder.Services.AddAuthorization();
 builder.Services.AddScoped<PasswordHasher>();
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<ProposalCodeGenerator>();
 
 builder.Services.AddCors(options =>
 {

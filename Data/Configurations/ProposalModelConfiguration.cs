@@ -13,8 +13,15 @@ public class ProposalModelConfiguration : IEntityTypeConfiguration<ProposalModel
         builder.HasKey(x => x.Id);
         builder.Property(x => x.Id).ValueGeneratedNever();
 
-        builder.Property(x => x.ClientId)
+        builder.Property(x => x.CompanyId)
             .IsRequired();
+
+        builder.Property(x => x.Code)
+            .IsRequired()
+            .HasMaxLength(40);
+
+        builder.HasIndex(x => x.Code)
+            .IsUnique();
 
         builder.Property(x => x.UserId)
             .IsRequired();
@@ -33,7 +40,10 @@ public class ProposalModelConfiguration : IEntityTypeConfiguration<ProposalModel
             .IsRequired()
             .HasPrecision(18, 2);
 
-        builder.HasIndex(x => x.ClientId);
+        builder.Property(x => x.ApprovedAt)
+            .IsRequired(false);
+
+        builder.HasIndex(x => x.CompanyId);
         builder.HasIndex(x => x.UserId);
 
         builder.HasMany(x => x.ProposalServices)

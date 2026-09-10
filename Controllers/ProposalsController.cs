@@ -9,6 +9,7 @@ using Models.Enums;
 using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using Utils;
+using Services;
 
 [ApiController]
 [Route("api/[controller]")]
@@ -16,189 +17,146 @@ using Utils;
 public class ProposalsController : ControllerBase
 {
     private readonly AppDbContext _context;
+    private readonly ProposalCodeGenerator _codeGenerator;
 
-    public ProposalsController(AppDbContext context)
+    public ProposalsController(AppDbContext context, ProposalCodeGenerator codeGenerator)
     {
         _context = context;
+        _codeGenerator = codeGenerator;
     }
 
     [HttpGet]
-    [ProducesResponseType(statusCode:200, type: typeof(IEnumerable<ProposalDto>))]
+    [ProducesResponseType(statusCode: 200, type: typeof(IEnumerable<ProposalDto>))]
     public async Task<ActionResult<IEnumerable<ProposalDto>>> GetAll()
     {
         var proposals = await _context.Proposals
             .Include(p => p.ProposalServices)
             .AsNoTracking()
+            .OrderByDescending(p => p.CreatedAt)
             .ToListAsync();
 
-        var dtos = proposals.Select(p => new ProposalDto
-        {
-            Id = p.Id,
-            ClientId = p.ClientId,
-            UserId = p.UserId,
-            Status = p.Status,
-            Stage = p.Stage,
-            TotalPrice = PriceRedaction.Redact(p.TotalPrice, User),
-            CreatedAt = p.CreatedAt,
-            UpdatedAt = p.UpdatedAt,
-            Items = p.ProposalServices.Select(ps => new ProposalServiceDto { ServiceId = ps.ServiceId, PriceAtTime = PriceRedaction.Redact(ps.PriceAtTime, User) }).ToList()
-        });
-
-        return Ok(dtos);
+        return Ok(proposals.Select(ToDto));
     }
 
     [HttpGet("{id}")]
-    [ProducesResponseType(statusCode:200, type: typeof(ProposalDto))]
-    [ProducesResponseType(statusCode:404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 200, type: typeof(ProposalDto))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
     public async Task<ActionResult<ProposalDto>> GetById([FromRoute] Guid id)
     {
-        var p = await _context.Proposals.Include(x => x.ProposalServices).FirstOrDefaultAsync(x => x.Id == id);
-        if (p == null) return NotFound(new { message = "Proposta não encontrada" });
-
-        var dto = new ProposalDto
+        var proposal = await _context.Proposals
+            .Include(x => x.ProposalServices)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.Id == id);
+        if (proposal == null)
         {
-            Id = p.Id,
-            ClientId = p.ClientId,
-            UserId = p.UserId,
-            Status = p.Status,
-            Stage = p.Stage,
-            TotalPrice = PriceRedaction.Redact(p.TotalPrice, User),
-            CreatedAt = p.CreatedAt,
-            UpdatedAt = p.UpdatedAt,
-            Items = p.ProposalServices.Select(ps => new ProposalServiceDto { ServiceId = ps.ServiceId, PriceAtTime = PriceRedaction.Redact(ps.PriceAtTime, User) }).ToList()
-        };
+            return NotFound(new { message = "Proposta não encontrada" });
+        }
 
-        return Ok(dto);
+        return Ok(ToDto(proposal));
     }
 
     [HttpPost]
     [Authorize(Roles = "Comercial,Admin")]
-    [ProducesResponseType(statusCode:201, type: typeof(ProposalDto))]
-    [ProducesResponseType(statusCode:400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 201, type: typeof(ProposalDto))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
     public async Task<ActionResult<ProposalDto>> Create([FromBody] CreateProposalRequest req)
     {
-        // validate client
-        var clientExists = await _context.Clients.AnyAsync(c => c.Id == req.ClientId);
-        if (!clientExists) return BadRequest(new { message = "Cliente não encontrado" });
+        var companyExists = await _context.Companies.AnyAsync(c => c.Id == req.ClientId);
+        if (!companyExists)
+        {
+            return BadRequest(new { message = "Cliente não encontrado" });
+        }
 
         if (req.ServiceIds == null || !req.ServiceIds.Any())
         {
             return BadRequest(new { message = "Pelo menos um serviço é obrigatório" });
         }
 
-        // load services
-        var services = await _context.Services.Where(s => req.ServiceIds.Contains(s.Id)).ToListAsync();
-        if (services.Count != req.ServiceIds.Distinct().Count())
+        var distinctServiceIds = req.ServiceIds.Distinct().ToList();
+        var services = await _context.Services.Where(s => distinctServiceIds.Contains(s.Id)).ToListAsync();
+        if (services.Count != distinctServiceIds.Count)
         {
             return BadRequest(new { message = "Um ou mais serviços não foram encontrados" });
         }
 
-        // determine user id: prefer request value, else try claim
-        Guid userId = Guid.Empty;
-        if (req.UserId.HasValue && req.UserId.Value != Guid.Empty)
-        {
-            userId = req.UserId.Value;
-        }
-        else
-        {
-            var sub = User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-            if (!string.IsNullOrEmpty(sub) && Guid.TryParse(sub, out var parsed))
-            {
-                userId = parsed;
-            }
-        }
-
+        var userId = ResolveUserId(req.UserId);
         if (userId == Guid.Empty)
         {
             return BadRequest(new { message = "ID do usuário não informado ou inválido no token" });
         }
 
-        var proposal = new ProposalModel(req.ClientId, userId);
+        await using var transaction = await _context.Database.BeginTransactionAsync();
+        var code = await _codeGenerator.GenerateAsync(DateTime.UtcNow.Year);
+        var proposal = new ProposalModel(req.ClientId, userId, code);
 
-        // add items copying price
-        foreach (var svc in services)
+        foreach (var service in services)
         {
-            proposal.AddItem(svc);
+            proposal.AddItem(service);
         }
 
         _context.Proposals.Add(proposal);
         await _context.SaveChangesAsync();
+        await transaction.CommitAsync();
 
-        var dto = new ProposalDto
-        {
-            Id = proposal.Id,
-            ClientId = proposal.ClientId,
-            UserId = proposal.UserId,
-            Status = proposal.Status,
-            Stage = proposal.Stage,
-            TotalPrice = proposal.TotalPrice,
-            CreatedAt = proposal.CreatedAt,
-            UpdatedAt = proposal.UpdatedAt,
-            Items = proposal.ProposalServices.Select(ps => new ProposalServiceDto { ServiceId = ps.ServiceId, PriceAtTime = ps.PriceAtTime }).ToList()
-        };
-
-        return CreatedAtAction(nameof(GetById), new { id = dto.Id }, dto);
+        return CreatedAtAction(nameof(GetById), new { id = proposal.Id }, ToDto(proposal));
     }
 
     [HttpPost("{id}/approve")]
     [AllowAnonymous]
-    [ProducesResponseType(statusCode:200, type: typeof(ProposalDto))]
-    [ProducesResponseType(statusCode:404, type: typeof(ProblemDetails))]
-    public async Task<ActionResult<ProposalDto>> Approve([FromRoute] Guid id, [FromBody] DTOs.ApproveProposalRequest req)
+    [ProducesResponseType(statusCode: 200, type: typeof(ProposalDto))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    public async Task<ActionResult<ProposalDto>> Approve([FromRoute] Guid id, [FromBody] ApproveProposalRequest req)
     {
-        var p = await _context.Proposals.Include(x => x.ProposalServices).FirstOrDefaultAsync(x => x.Id == id);
-        if (p == null) return NotFound(new { message = "Proposta não encontrada" });
-        if (req == null || req.ClientId == Guid.Empty) return BadRequest(new { message = "Cliente é obrigatório" });
-        if (req.ClientId != p.ClientId) return Forbid();
-
-        p.MarkAsApproved();
-        await _context.SaveChangesAsync();
-
-        var dto = new ProposalDto
+        var proposal = await _context.Proposals
+            .Include(x => x.ProposalServices)
+            .FirstOrDefaultAsync(x => x.Id == id);
+        if (proposal == null)
         {
-            Id = p.Id,
-            ClientId = p.ClientId,
-            UserId = p.UserId,
-            Status = p.Status,
-            Stage = p.Stage,
-            TotalPrice = p.TotalPrice,
-            CreatedAt = p.CreatedAt,
-            UpdatedAt = p.UpdatedAt,
-            Items = p.ProposalServices.Select(ps => new ProposalServiceDto { ServiceId = ps.ServiceId, PriceAtTime = ps.PriceAtTime }).ToList()
-        };
+            return NotFound(new { message = "Proposta não encontrada" });
+        }
 
-        return Ok(dto);
+        if (req == null || req.ClientId == Guid.Empty)
+        {
+            return BadRequest(new { message = "Cliente é obrigatório" });
+        }
+
+        if (req.ClientId != proposal.CompanyId)
+        {
+            return Forbid();
+        }
+
+        proposal.MarkAsApproved();
+        await _context.SaveChangesAsync();
+        return Ok(ToDto(proposal));
     }
 
     [HttpPost("{id}/reject")]
     [AllowAnonymous]
-    [ProducesResponseType(statusCode:200, type: typeof(ProposalDto))]
-    [ProducesResponseType(statusCode:404, type: typeof(ProblemDetails))]
-    public async Task<ActionResult<ProposalDto>> Reject([FromRoute] Guid id, [FromBody] DTOs.ApproveProposalRequest req)
+    [ProducesResponseType(statusCode: 200, type: typeof(ProposalDto))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    public async Task<ActionResult<ProposalDto>> Reject([FromRoute] Guid id, [FromBody] ApproveProposalRequest req)
     {
-        var p = await _context.Proposals.Include(x => x.ProposalServices).FirstOrDefaultAsync(x => x.Id == id);
-        if (p == null) return NotFound(new { message = "Proposta não encontrada" });
-
-        if (req == null || req.ClientId == Guid.Empty) return BadRequest(new { message = "Cliente é obrigatório" });
-        if (req.ClientId != p.ClientId) return Forbid();
-
-        p.MarkAsRejected();
-        await _context.SaveChangesAsync();
-
-        var dto = new ProposalDto
+        var proposal = await _context.Proposals
+            .Include(x => x.ProposalServices)
+            .FirstOrDefaultAsync(x => x.Id == id);
+        if (proposal == null)
         {
-            Id = p.Id,
-            ClientId = p.ClientId,
-            UserId = p.UserId,
-            Status = p.Status,
-            Stage = p.Stage,
-            TotalPrice = p.TotalPrice,
-            CreatedAt = p.CreatedAt,
-            UpdatedAt = p.UpdatedAt,
-            Items = p.ProposalServices.Select(ps => new ProposalServiceDto { ServiceId = ps.ServiceId, PriceAtTime = ps.PriceAtTime }).ToList()
-        };
+            return NotFound(new { message = "Proposta não encontrada" });
+        }
 
-        return Ok(dto);
+        if (req == null || req.ClientId == Guid.Empty)
+        {
+            return BadRequest(new { message = "Cliente é obrigatório" });
+        }
+
+        if (req.ClientId != proposal.CompanyId)
+        {
+            return Forbid();
+        }
+
+        proposal.MarkAsRejected();
+        await _context.SaveChangesAsync();
+        return Ok(ToDto(proposal));
     }
 
     [HttpPut("{id}/stage")]
@@ -208,12 +166,17 @@ public class ProposalsController : ControllerBase
     [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
     public async Task<ActionResult<ProposalDto>> UpdateStage([FromRoute] Guid id, [FromBody] UpdateProposalStageRequest req)
     {
-        var p = await _context.Proposals.Include(x => x.ProposalServices).FirstOrDefaultAsync(x => x.Id == id);
-        if (p == null) return NotFound(new { message = "Proposta não encontrada" });
+        var proposal = await _context.Proposals
+            .Include(x => x.ProposalServices)
+            .FirstOrDefaultAsync(x => x.Id == id);
+        if (proposal == null)
+        {
+            return NotFound(new { message = "Proposta não encontrada" });
+        }
 
         try
         {
-            p.UpdateStage(req.Stage);
+            proposal.UpdateStage(req.Stage);
         }
         catch (ArgumentException ex)
         {
@@ -221,21 +184,7 @@ public class ProposalsController : ControllerBase
         }
 
         await _context.SaveChangesAsync();
-
-        var dto = new ProposalDto
-        {
-            Id = p.Id,
-            ClientId = p.ClientId,
-            UserId = p.UserId,
-            Status = p.Status,
-            Stage = p.Stage,
-            TotalPrice = PriceRedaction.Redact(p.TotalPrice, User),
-            CreatedAt = p.CreatedAt,
-            UpdatedAt = p.UpdatedAt,
-            Items = p.ProposalServices.Select(ps => new ProposalServiceDto { ServiceId = ps.ServiceId, PriceAtTime = PriceRedaction.Redact(ps.PriceAtTime, User) }).ToList()
-        };
-
-        return Ok(dto);
+        return Ok(ToDto(proposal));
     }
 
     [HttpDelete("{id}")]
@@ -248,10 +197,50 @@ public class ProposalsController : ControllerBase
             .Include(p => p.ProposalServices)
             .FirstOrDefaultAsync(p => p.Id == id);
 
-        if (proposal == null) return NotFound(new { message = "Proposta não encontrada" });
+        if (proposal == null)
+        {
+            return NotFound(new { message = "Proposta não encontrada" });
+        }
 
         _context.Proposals.Remove(proposal);
         await _context.SaveChangesAsync();
         return NoContent();
+    }
+
+    private Guid ResolveUserId(Guid? requestedUserId)
+    {
+        if (requestedUserId.HasValue && requestedUserId.Value != Guid.Empty)
+        {
+            return requestedUserId.Value;
+        }
+
+        var sub = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        return Guid.TryParse(sub, out var userId) ? userId : Guid.Empty;
+    }
+
+    private ProposalDto ToDto(ProposalModel proposal)
+    {
+        return new ProposalDto
+        {
+            Id = proposal.Id,
+            ClientId = proposal.CompanyId,
+            Code = proposal.Code,
+            UserId = proposal.UserId,
+            Status = proposal.Status,
+            Stage = proposal.Stage,
+            TotalPrice = PriceRedaction.Redact(proposal.TotalPrice, User),
+            CreatedAt = proposal.CreatedAt,
+            UpdatedAt = proposal.UpdatedAt,
+            ApprovedAt = proposal.ApprovedAt,
+            Items = proposal.ProposalServices.Select(item => new ProposalServiceDto
+            {
+                ServiceId = item.ServiceId,
+                PriceAtTime = PriceRedaction.Redact(item.PriceAtTime, User),
+                BasePriceAtTime = PriceRedaction.Redact(item.BasePriceAtTime, User),
+                FinancialPriceAtTime = PriceRedaction.Redact(item.FinancialPriceAtTime, User),
+                CommercialPriceAtTime = PriceRedaction.Redact(item.CommercialPriceAtTime, User),
+                CommercialWeightAtTime = item.CommercialWeightAtTime
+            }).ToList()
+        };
     }
 }

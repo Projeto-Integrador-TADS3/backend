@@ -4,20 +4,23 @@ using Models.Enums;
 
 public class ProposalModel : BaseModel
 {
-    public Guid ClientId { get; private set; }
-    public ClientModel? Client { get; private set; }
+    public Guid CompanyId { get; private set; }
+    public CompanyModel? Company { get; private set; }
     public Guid UserId { get; private set; }
     public UserModel? User { get; private set; }
     public ProposalStatus Status { get; private set; }
     public ProposalStage Stage { get; private set; }
     public decimal TotalPrice { get; private set; }
+    public string Code { get; private set; } = string.Empty;
+    public DateTime? ApprovedAt { get; private set; }
 
     public ICollection<ProposalServiceModel> ProposalServices { get; private set; } = new List<ProposalServiceModel>();
 
-    public ProposalModel(Guid clientId, Guid userId)
+    public ProposalModel(Guid companyId, Guid userId, string code)
     {
-        SetClientId(clientId);
+        SetCompanyId(companyId);
         SetUserId(userId);
+        SetCode(code);
         Status = ProposalStatus.Emitida;
         Stage = ProposalStage.EmAnalise;
         TotalPrice = 0m;
@@ -31,7 +34,14 @@ public class ProposalModel : BaseModel
     {
         ArgumentNullException.ThrowIfNull(service);
 
-        var item = new ProposalServiceModel(Id, service.Id, service.Price);
+        var item = new ProposalServiceModel(
+            Id,
+            service.Id,
+            service.Price,
+            service.BasePrice,
+            service.FinancialPrice,
+            service.CommercialPrice,
+            service.CommercialWeight);
         ProposalServices.Add(item);
         RecalculateTotalPrice();
         return item;
@@ -51,6 +61,15 @@ public class ProposalModel : BaseModel
         }
 
         Status = status;
+        if (status == ProposalStatus.Aprovada)
+        {
+            ApprovedAt ??= DateTime.UtcNow;
+        }
+        else
+        {
+            ApprovedAt = null;
+        }
+
         Touch();
     }
 
@@ -77,8 +96,18 @@ public class ProposalModel : BaseModel
 
     public void UpdateClient(Guid clientId)
     {
-        SetClientId(clientId);
+        SetCompanyId(clientId);
         Touch();
+    }
+
+    public void SetCode(string code)
+    {
+        if (string.IsNullOrWhiteSpace(code))
+        {
+            throw new ArgumentException("Código da proposta é obrigatório.");
+        }
+
+        Code = code.Trim();
     }
 
     public void UpdateOwner(Guid userId)
@@ -87,14 +116,14 @@ public class ProposalModel : BaseModel
         Touch();
     }
 
-    private void SetClientId(Guid clientId)
+    private void SetCompanyId(Guid companyId)
     {
-        if (clientId == Guid.Empty)
+        if (companyId == Guid.Empty)
         {
             throw new ArgumentException("Cliente é obrigatório.");
         }
 
-        ClientId = clientId;
+        CompanyId = companyId;
     }
 
     private void SetUserId(Guid userId)

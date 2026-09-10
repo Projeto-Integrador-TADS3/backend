@@ -24,6 +24,11 @@ public class ServiceModelConfiguration : IEntityTypeConfiguration<ServiceModel>
             .IsRequired()
             .HasPrecision(18, 2);
 
+        builder.Property(x => x.BasePrice).IsRequired().HasPrecision(18, 2);
+        builder.Property(x => x.FinancialPrice).IsRequired().HasPrecision(18, 2);
+        builder.Property(x => x.CommercialPrice).IsRequired().HasPrecision(18, 2);
+        builder.Property(x => x.CommercialWeight).IsRequired().HasPrecision(5, 2);
+
         builder.Property(x => x.DeadlineDays)
             .IsRequired();
 
@@ -38,6 +43,11 @@ public class ServiceModelConfiguration : IEntityTypeConfiguration<ServiceModel>
             .WithOne(x => x.Service)
             .HasForeignKey(x => x.ServiceId)
             .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasMany(x => x.RoleHours)
+            .WithOne(x => x.Service)
+            .HasForeignKey(x => x.ServiceId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         builder.Property(x => x.CreatedAt)
             .IsRequired();
