@@ -22,27 +22,138 @@ public class ProposalsController : ControllerBase
     }
 
     [HttpGet]
-    [ProducesResponseType(statusCode:200, type: typeof(IEnumerable<ProposalDto>))]
-    public async Task<ActionResult<IEnumerable<ProposalDto>>> GetAll()
+    [ProducesResponseType(statusCode: 200, type: typeof(PaginatedProposalDto))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    public async Task<ActionResult<PaginatedProposalDto>> GetAll(
+        [FromQuery] ProposalStatus? status,
+        [FromQuery(Name = "client_id")] Guid? clientId,
+        [FromQuery(Name = "user_id")] Guid? userId,
+        [FromQuery(Name = "start_date")] DateTime? startDate,
+        [FromQuery(Name = "end_date")] DateTime? endDate,
+        [FromQuery(Name = "order_by")] string orderBy = "created_at",
+        [FromQuery(Name = "sort_direction")] string sortDirection = "desc",
+        [FromQuery] int page = 1,
+        [FromQuery] int limit = 20)
     {
-        var proposals = await _context.Proposals
+        if (page < 1)
+        {
+            return BadRequest(new { message = "A página deve ser maior ou igual a 1." });
+        }
+
+        if (limit is < 1 or > 100)
+        {
+            return BadRequest(new { message = "O limite deve estar entre 1 e 100." });
+        }
+
+        orderBy = orderBy.Trim().ToLowerInvariant();
+        if (orderBy is not ("created_at" or "total_price" or "client"))
+        {
+            return BadRequest(new { message = "Ordenação inválida. Use created_at, total_price ou client." });
+        }
+
+        sortDirection = sortDirection.Trim().ToLowerInvariant();
+        if (sortDirection is not ("asc" or "desc"))
+        {
+            return BadRequest(new { message = "Direção inválida. Use asc ou desc." });
+        }
+
+        var normalizedStartDate = startDate.HasValue ? AsUtc(startDate.Value) : (DateTime?)null;
+        var normalizedEndDate = endDate.HasValue ? AsUtc(endDate.Value) : (DateTime?)null;
+        if (normalizedStartDate > normalizedEndDate)
+        {
+            return BadRequest(new { message = "A data inicial não pode ser posterior à data final." });
+        }
+
+        var query = _context.Proposals
+            .Include(p => p.Client)
+            .Include(p => p.User)
             .Include(p => p.ProposalServices)
             .AsNoTracking()
+            .AsQueryable();
+
+        if (status.HasValue)
+        {
+            query = query.Where(p => p.Status == status.Value);
+        }
+
+        if (clientId.HasValue)
+        {
+            query = query.Where(p => p.ClientId == clientId.Value);
+        }
+
+        if (userId.HasValue)
+        {
+            query = query.Where(p => p.UserId == userId.Value);
+        }
+
+        if (normalizedStartDate.HasValue)
+        {
+            query = query.Where(p => p.CreatedAt >= normalizedStartDate.Value);
+        }
+
+        if (normalizedEndDate.HasValue)
+        {
+            var endExclusive = normalizedEndDate.Value.TimeOfDay == TimeSpan.Zero
+                ? normalizedEndDate.Value.AddDays(1)
+                : normalizedEndDate.Value.AddTicks(1);
+            query = query.Where(p => p.CreatedAt < endExclusive);
+        }
+
+        var totalItems = await query.CountAsync();
+        var ascending = sortDirection == "asc";
+        var orderedQuery = orderBy switch
+        {
+            "total_price" => ascending
+                ? query.OrderBy(p => p.TotalPrice).ThenBy(p => p.Id)
+                : query.OrderByDescending(p => p.TotalPrice).ThenByDescending(p => p.Id),
+            "client" => ascending
+                ? query.OrderBy(p => p.Client!.Name).ThenBy(p => p.Id)
+                : query.OrderByDescending(p => p.Client!.Name).ThenByDescending(p => p.Id),
+            _ => ascending
+                ? query.OrderBy(p => p.CreatedAt).ThenBy(p => p.Id)
+                : query.OrderByDescending(p => p.CreatedAt).ThenByDescending(p => p.Id)
+        };
+
+        var proposals = await orderedQuery
+            .Skip((page - 1) * limit)
+            .Take(limit)
             .ToListAsync();
 
-        var dtos = proposals.Select(p => new ProposalDto
+        return Ok(new PaginatedProposalDto
         {
-            Id = p.Id,
-            ClientId = p.ClientId,
-            UserId = p.UserId,
-            Status = p.Status,
-            TotalPrice = p.TotalPrice,
-            CreatedAt = p.CreatedAt,
-            UpdatedAt = p.UpdatedAt,
-            Items = p.ProposalServices.Select(ps => new ProposalServiceDto { ServiceId = ps.ServiceId, PriceAtTime = ps.PriceAtTime }).ToList()
+            Items = proposals.Select(p => new ProposalDto
+            {
+                Id = p.Id,
+                ClientId = p.ClientId,
+                ClientName = p.Client?.Name ?? string.Empty,
+                UserId = p.UserId,
+                UserName = p.User?.Name ?? string.Empty,
+                Status = p.Status,
+                TotalPrice = p.TotalPrice,
+                CreatedAt = p.CreatedAt,
+                UpdatedAt = p.UpdatedAt,
+                ItemsCount = p.ProposalServices.Count,
+                Items = p.ProposalServices.Select(ps => new ProposalServiceDto
+                {
+                    ServiceId = ps.ServiceId,
+                    PriceAtTime = ps.PriceAtTime
+                }).ToList()
+            }),
+            Page = page,
+            Limit = limit,
+            TotalItems = totalItems,
+            TotalPages = (int)Math.Ceiling(totalItems / (double)limit)
         });
+    }
 
-        return Ok(dtos);
+    private static DateTime AsUtc(DateTime value)
+    {
+        return value.Kind switch
+        {
+            DateTimeKind.Utc => value,
+            DateTimeKind.Local => value.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(value, DateTimeKind.Utc)
+        };
     }
 
     [HttpGet("{id}")]
