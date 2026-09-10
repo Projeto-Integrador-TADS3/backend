@@ -7,12 +7,27 @@ public class ProposalServiceModel : BaseModel
     public Guid ServiceId { get; private set; }
     public ServiceModel? Service { get; private set; }
     public decimal PriceAtTime { get; private set; }
+    public decimal BasePriceAtTime { get; private set; }
+    public decimal FinancialPriceAtTime { get; private set; }
+    public decimal CommercialPriceAtTime { get; private set; }
+    public decimal CommercialWeightAtTime { get; private set; }
 
-    public ProposalServiceModel(Guid proposalId, Guid serviceId, decimal priceAtTime)
+    public ProposalServiceModel(
+        Guid proposalId,
+        Guid serviceId,
+        decimal priceAtTime,
+        decimal basePriceAtTime = 0m,
+        decimal financialPriceAtTime = 0m,
+        decimal commercialPriceAtTime = 0m,
+        decimal commercialWeightAtTime = 100m)
     {
         SetProposalId(proposalId);
         SetServiceId(serviceId);
         SetPriceAtTime(priceAtTime);
+        BasePriceAtTime = basePriceAtTime;
+        FinancialPriceAtTime = financialPriceAtTime;
+        CommercialPriceAtTime = commercialPriceAtTime;
+        CommercialWeightAtTime = commercialWeightAtTime;
     }
 
     private ProposalServiceModel()

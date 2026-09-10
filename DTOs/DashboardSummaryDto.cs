@@ -10,11 +10,8 @@ public class DashboardSummaryDto
     public decimal ApprovedRevenue { get; set; }
     public decimal AverageTicket { get; set; }
     public int TotalClients { get; set; }
-    public int TotalEquipments { get; set; }
-    public int ActiveEquipments { get; set; }
     public int TotalServices { get; set; }
     public int InternalServices { get; set; }
-    public int ExternalServices { get; set; }
     public IEnumerable<DashboardStatusItemDto> StatusBreakdown { get; set; } = [];
     public IEnumerable<DashboardMonthItemDto> MonthlyRevenue { get; set; } = [];
     public IEnumerable<DashboardManufacturerItemDto> EquipmentsByManufacturer { get; set; } = [];
@@ -55,4 +52,5 @@ public class DashboardRecentProposalDto
     public decimal TotalPrice { get; set; }
     public DateTime CreatedAt { get; set; }
     public int ItemsCount { get; set; }
+    public string Code { get; set; } = string.Empty;
 }

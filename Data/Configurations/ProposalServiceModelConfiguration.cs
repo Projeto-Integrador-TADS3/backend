@@ -23,6 +23,11 @@ public class ProposalServiceModelConfiguration : IEntityTypeConfiguration<Propos
             .IsRequired()
             .HasPrecision(18, 2);
 
+        builder.Property(x => x.BasePriceAtTime).IsRequired().HasPrecision(18, 2);
+        builder.Property(x => x.FinancialPriceAtTime).IsRequired().HasPrecision(18, 2);
+        builder.Property(x => x.CommercialPriceAtTime).IsRequired().HasPrecision(18, 2);
+        builder.Property(x => x.CommercialWeightAtTime).IsRequired().HasPrecision(5, 2);
+
         builder.HasIndex(x => x.ProposalId);
         builder.HasIndex(x => x.ServiceId);
 

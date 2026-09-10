@@ -5,6 +5,7 @@ using DTOs;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Models;
 using Models.Enums;
 using Utils;
 
@@ -23,15 +24,42 @@ public class DashboardController : ControllerBase
 
     [HttpGet("summary")]
     [ProducesResponseType(statusCode: 200, type: typeof(DashboardSummaryDto))]
-    public async Task<ActionResult<DashboardSummaryDto>> GetSummary()
+    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    public async Task<ActionResult<DashboardSummaryDto>> GetSummary(
+        [FromQuery] int? month,
+        [FromQuery] int? year)
     {
-        var proposals = await _context.Proposals
-            .Include(p => p.Client)
+        if (month is < 1 or > 12)
+        {
+            return BadRequest(new { message = "Mês deve estar entre 1 e 12." });
+        }
+
+        if (year is < 2000 or > 9999)
+        {
+            return BadRequest(new { message = "Ano inválido." });
+        }
+
+        if (month.HasValue && !year.HasValue)
+        {
+            return BadRequest(new { message = "Informe o ano ao filtrar por mês." });
+        }
+
+        IQueryable<ProposalModel> proposalsQuery = _context.Proposals
+            .Include(p => p.Company)
             .Include(p => p.User)
             .Include(p => p.ProposalServices)
-            .AsNoTracking()
-            .ToListAsync();
+            .AsNoTracking();
 
+        if (year.HasValue)
+        {
+            var start = month.HasValue
+                ? new DateTime(year.Value, month.Value, 1, 0, 0, 0, DateTimeKind.Utc)
+                : new DateTime(year.Value, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+            var end = month.HasValue ? start.AddMonths(1) : start.AddYears(1);
+            proposalsQuery = proposalsQuery.Where(p => p.CreatedAt >= start && p.CreatedAt < end);
+        }
+
+        var proposals = await proposalsQuery.ToListAsync();
         var equipmentsByManufacturer = await _context.Manufacturers
             .Include(m => m.Equipments)
             .AsNoTracking()
@@ -45,13 +73,7 @@ public class DashboardController : ControllerBase
             })
             .ToListAsync();
 
-        var totalServices = await _context.Services.CountAsync();
-        var internalServices = await _context.Services.CountAsync(s => s.Type == ServiceType.Interno);
-        var externalServices = await _context.Services.CountAsync(s => s.Type == ServiceType.Externo);
-        var totalEquipments = equipmentsByManufacturer.Sum(item => item.TotalEquipments);
-        var activeEquipments = equipmentsByManufacturer.Sum(item => item.ActiveEquipments);
         var approvedProposals = proposals.Where(p => p.Status == ProposalStatus.Aprovada).ToList();
-
         var summary = new DashboardSummaryDto
         {
             TotalProposals = proposals.Count,
@@ -61,12 +83,9 @@ public class DashboardController : ControllerBase
             TotalRevenue = PriceRedaction.Redact(proposals.Sum(p => p.TotalPrice), User),
             ApprovedRevenue = PriceRedaction.Redact(approvedProposals.Sum(p => p.TotalPrice), User),
             AverageTicket = PriceRedaction.Redact(proposals.Count == 0 ? 0m : proposals.Average(p => p.TotalPrice), User),
-            TotalClients = await _context.Clients.CountAsync(),
-            TotalEquipments = totalEquipments,
-            ActiveEquipments = activeEquipments,
-            TotalServices = totalServices,
-            InternalServices = internalServices,
-            ExternalServices = externalServices,
+            TotalClients = await _context.Companies.CountAsync(),
+            TotalServices = await _context.Services.CountAsync(),
+            InternalServices = await _context.Services.CountAsync(s => s.Type == ServiceType.Interno),
             StatusBreakdown = proposals
                 .GroupBy(p => p.Status)
                 .OrderBy(group => group.Key)
@@ -100,14 +119,15 @@ public class DashboardController : ControllerBase
                 .Select(p => new DashboardRecentProposalDto
                 {
                     Id = p.Id,
-                    ClientId = p.ClientId,
-                    ClientName = p.Client?.Name ?? string.Empty,
+                    ClientId = p.CompanyId,
+                    ClientName = p.Company?.Name ?? string.Empty,
                     UserId = p.UserId,
                     UserName = p.User?.Name ?? string.Empty,
                     Status = (int)p.Status,
                     TotalPrice = PriceRedaction.Redact(p.TotalPrice, User),
                     CreatedAt = p.CreatedAt,
-                    ItemsCount = p.ProposalServices.Count
+                    ItemsCount = p.ProposalServices.Count,
+                    Code = p.Code
                 })
                 .ToList()
         };

@@ -70,7 +70,7 @@ namespace backend_tads3.Data.Migrations
                     b.ToTable("AuditLogs", (string)null);
                 });
 
-            modelBuilder.Entity("Models.ClientModel", b =>
+            modelBuilder.Entity("Models.CompanyModel", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("char(36)");
@@ -84,6 +84,33 @@ namespace backend_tads3.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(18)
                         .HasColumnType("varchar(18)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Cnpj")
+                        .IsUnique();
+
+                    b.ToTable("Companies", (string)null);
+                });
+
+            modelBuilder.Entity("Models.ContactModel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("CompanyId")
+                        .HasColumnType("char(36)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
@@ -103,15 +130,19 @@ namespace backend_tads3.Data.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
 
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime(6)");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("Cnpj")
-                        .IsUnique();
+                    b.HasIndex("CompanyId");
 
-                    b.ToTable("Clients", (string)null);
+                    b.ToTable("Contacts", (string)null);
                 });
 
             modelBuilder.Entity("Models.CriticalAnalysisModel", b =>
@@ -271,7 +302,15 @@ namespace backend_tads3.Data.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("char(36)");
 
-                    b.Property<Guid>("ClientId")
+                    b.Property<DateTime?>("ApprovedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)");
+
+                    b.Property<Guid>("CompanyId")
                         .HasColumnType("char(36)");
 
                     b.Property<DateTime>("CreatedAt")
@@ -299,11 +338,31 @@ namespace backend_tads3.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("ClientId");
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("CompanyId");
 
                     b.HasIndex("UserId");
 
                     b.ToTable("Proposals", (string)null);
+                });
+
+            modelBuilder.Entity("Models.ProposalSequenceModel", b =>
+                {
+                    b.Property<int>("Year")
+                        .HasColumnType("int");
+
+                    b.Property<int>("LastSequence")
+                        .HasColumnType("int");
+
+                    b.Property<long>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Year");
+
+                    b.ToTable("ProposalSequences", (string)null);
                 });
 
             modelBuilder.Entity("Models.ProposalServiceModel", b =>
@@ -311,8 +370,24 @@ namespace backend_tads3.Data.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("char(36)");
 
+                    b.Property<decimal>("BasePriceAtTime")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("CommercialPriceAtTime")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("CommercialWeightAtTime")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<decimal>("FinancialPriceAtTime")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("PriceAtTime")
                         .HasPrecision(18, 2)
@@ -382,6 +457,18 @@ namespace backend_tads3.Data.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("char(36)");
 
+                    b.Property<decimal>("BasePrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("CommercialPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("CommercialWeight")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("decimal(5,2)");
+
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
@@ -395,6 +482,10 @@ namespace backend_tads3.Data.Migrations
 
                     b.Property<Guid>("EquipmentId")
                         .HasColumnType("char(36)");
+
+                    b.Property<decimal>("FinancialPrice")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
 
                     b.Property<decimal>("Price")
                         .HasPrecision(18, 2)
@@ -413,6 +504,41 @@ namespace backend_tads3.Data.Migrations
                     b.HasIndex("EquipmentId");
 
                     b.ToTable("Services", (string)null);
+                });
+
+            modelBuilder.Entity("Models.ServiceRoleHourModel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<decimal>("HourlyRate")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("Hours")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<Guid>("ServiceId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ServiceId", "Role")
+                        .IsUnique();
+
+                    b.ToTable("ServiceRoleHours", (string)null);
                 });
 
             modelBuilder.Entity("Models.UserModel", b =>
@@ -462,6 +588,17 @@ namespace backend_tads3.Data.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("Models.ContactModel", b =>
+                {
+                    b.HasOne("Models.CompanyModel", "Company")
+                        .WithMany("Contacts")
+                        .HasForeignKey("CompanyId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Company");
+                });
+
             modelBuilder.Entity("Models.EquipmentModel", b =>
                 {
                     b.HasOne("Models.CriticalAnalysisModel", "CriticalAnalysis")
@@ -494,9 +631,9 @@ namespace backend_tads3.Data.Migrations
 
             modelBuilder.Entity("Models.ProposalModel", b =>
                 {
-                    b.HasOne("Models.ClientModel", "Client")
+                    b.HasOne("Models.CompanyModel", "Company")
                         .WithMany("Proposals")
-                        .HasForeignKey("ClientId")
+                        .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
@@ -506,7 +643,7 @@ namespace backend_tads3.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("Client");
+                    b.Navigation("Company");
 
                     b.Navigation("User");
                 });
@@ -552,8 +689,21 @@ namespace backend_tads3.Data.Migrations
                     b.Navigation("Equipment");
                 });
 
-            modelBuilder.Entity("Models.ClientModel", b =>
+            modelBuilder.Entity("Models.ServiceRoleHourModel", b =>
                 {
+                    b.HasOne("Models.ServiceModel", "Service")
+                        .WithMany("RoleHours")
+                        .HasForeignKey("ServiceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Service");
+                });
+
+            modelBuilder.Entity("Models.CompanyModel", b =>
+                {
+                    b.Navigation("Contacts");
+
                     b.Navigation("Proposals");
                 });
 
@@ -582,6 +732,8 @@ namespace backend_tads3.Data.Migrations
             modelBuilder.Entity("Models.ServiceModel", b =>
                 {
                     b.Navigation("ProposalServices");
+
+                    b.Navigation("RoleHours");
                 });
 
             modelBuilder.Entity("Models.UserModel", b =>

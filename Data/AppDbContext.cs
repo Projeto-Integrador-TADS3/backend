@@ -19,14 +19,17 @@ public class AppDbContext : DbContext
 
     public DbSet<UserModel> Users => Set<UserModel>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
-    public DbSet<ClientModel> Clients => Set<ClientModel>();
+    public DbSet<CompanyModel> Companies => Set<CompanyModel>();
+    public DbSet<ContactModel> Contacts => Set<ContactModel>();
     public DbSet<ManufacturerModel> Manufacturers => Set<ManufacturerModel>();
     public DbSet<EquipmentModel> Equipments => Set<EquipmentModel>();
     public DbSet<EquipmentPhotoModel> EquipmentPhotos => Set<EquipmentPhotoModel>();
     public DbSet<CriticalAnalysisModel> CriticalAnalyses => Set<CriticalAnalysisModel>();
     public DbSet<ServiceModel> Services => Set<ServiceModel>();
+    public DbSet<ServiceRoleHourModel> ServiceRoleHours => Set<ServiceRoleHourModel>();
     public DbSet<ProposalModel> Proposals => Set<ProposalModel>();
     public DbSet<ProposalServiceModel> ProposalServices => Set<ProposalServiceModel>();
+    public DbSet<ProposalSequenceModel> ProposalSequences => Set<ProposalSequenceModel>();
     public DbSet<AuditLogModel> AuditLogs => Set<AuditLogModel>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
@@ -52,7 +55,8 @@ public class AppDbContext : DbContext
         var trackedEntries = ChangeTracker.Entries()
             .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
                 && e.Entity is not AuditLogModel
-                && e.Entity is not RefreshToken)
+                && e.Entity is not RefreshToken
+                && e.Entity is not ProposalSequenceModel)
             .ToList();
 
         var logs = new List<AuditLogModel>();

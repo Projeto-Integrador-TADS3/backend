@@ -23,27 +23,19 @@ public class ServicesController : ControllerBase
 
     [HttpGet]
     [ProducesResponseType(statusCode: 200, type: typeof(IEnumerable<ServiceDto>))]
-    public async Task<ActionResult<IEnumerable<ServiceDto>>> GetAll(
-        [FromQuery] Guid? equipmentId)
+    public async Task<ActionResult<IEnumerable<ServiceDto>>> GetAll([FromQuery] Guid? equipmentId)
     {
-        var query = _context.Services.AsNoTracking();
+        var query = _context.Services
+            .Include(s => s.RoleHours)
+            .AsNoTracking();
 
         if (equipmentId.HasValue)
+        {
             query = query.Where(s => s.EquipmentId == equipmentId.Value);
+        }
 
         var items = await query.OrderByDescending(s => s.CreatedAt).ToListAsync();
-
-        var dtos = items.Select(svc => new ServiceDto
-        {
-            Id = svc.Id,
-            EquipmentId = svc.EquipmentId,
-            Description = svc.Description,
-            Price = PriceRedaction.Redact(svc.Price, User),
-            DeadlineDays = svc.DeadlineDays,
-            Type = svc.Type
-        });
-
-        return Ok(dtos);
+        return Ok(items.Select(ToDto));
     }
 
     [HttpGet("{id}")]
@@ -51,20 +43,14 @@ public class ServicesController : ControllerBase
     [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
     public async Task<ActionResult<ServiceDto>> GetById([FromRoute] Guid id)
     {
-        var svc = await _context.Services.FindAsync(id);
-        if (svc == null) return NotFound(new { message = "Serviço não encontrado" });
+        var service = await _context.Services
+            .Include(s => s.RoleHours)
+            .AsNoTracking()
+            .FirstOrDefaultAsync(s => s.Id == id);
 
-        var dto = new ServiceDto
-        {
-            Id = svc.Id,
-            EquipmentId = svc.EquipmentId,
-            Description = svc.Description,
-            Price = PriceRedaction.Redact(svc.Price, User),
-            DeadlineDays = svc.DeadlineDays,
-            Type = svc.Type
-        };
-
-        return Ok(dto);
+        return service == null
+            ? NotFound(new { message = "Serviço não encontrado" })
+            : Ok(ToDto(service));
     }
 
     [HttpPost]
@@ -78,37 +64,52 @@ public class ServicesController : ControllerBase
         var isEngenheiro = User.IsInRole("Engenheiro");
 
         if (req.Type == ServiceType.Interno && !isComercial && !isAdmin)
+        {
             return Forbid();
+        }
 
         if (req.Type == ServiceType.Externo && !isEngenheiro && !isComercial && !isAdmin)
+        {
             return Forbid();
-
-        var price = isEngenheiro && !isComercial && !isAdmin ? 0m : req.Price;
+        }
 
         try
         {
-            // check equipment
             var equipment = await _context.Equipments.FindAsync(req.EquipmentId);
-            if (equipment == null) return BadRequest(new { message = "Equipamento não encontrado" });
-            // check duplicate: same equipment and description
-            var exists = _context.Services.Any(s => s.EquipmentId == req.EquipmentId && s.Description == req.Description);
-            if (exists) return BadRequest(new { message = "Serviço já existe para este equipamento" });
+            if (equipment == null)
+            {
+                return BadRequest(new { message = "Equipamento não encontrado" });
+            }
 
-            var entity = new ServiceModel(req.EquipmentId, req.Description, price, req.DeadlineDays, req.Type);
+            var exists = await _context.Services.AnyAsync(
+                s => s.EquipmentId == req.EquipmentId && s.Description == req.Description);
+            if (exists)
+            {
+                return BadRequest(new { message = "Serviço já existe para este equipamento" });
+            }
+
+            var legacyPrice = isEngenheiro && !isComercial && !isAdmin ? 0m : req.Price;
+            var entity = new ServiceModel(
+                req.EquipmentId,
+                req.Description,
+                legacyPrice,
+                req.DeadlineDays,
+                req.Type);
+
+            var canManagePricing = isComercial || isAdmin;
+            if (canManagePricing)
+            {
+                ApplyPricing(entity, req.FinancialPrice, req.CommercialPrice, req.CommercialWeight, legacyPrice);
+                if (req.RoleHours != null)
+                {
+                    entity.ReplaceRoleHours(req.RoleHours.Select(x => (x.Role, x.Hours, x.HourlyRate)));
+                }
+            }
+
             _context.Services.Add(entity);
             await _context.SaveChangesAsync();
 
-            var dto = new ServiceDto
-            {
-                Id = entity.Id,
-                EquipmentId = entity.EquipmentId,
-                Description = entity.Description,
-                Price = PriceRedaction.Redact(entity.Price, User),
-                DeadlineDays = entity.DeadlineDays,
-                Type = entity.Type
-            };
-
-            return CreatedAtAction(nameof(GetById), new { id = dto.Id }, dto);
+            return CreatedAtAction(nameof(GetById), new { id = entity.Id }, ToDto(entity));
         }
         catch (ArgumentException ex)
         {
@@ -123,43 +124,43 @@ public class ServicesController : ControllerBase
     [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
     public async Task<ActionResult<ServiceDto>> Update([FromRoute] Guid id, [FromBody] UpdateServiceRequest req)
     {
-        var entity = await _context.Services.FindAsync(id);
-        if (entity == null) return NotFound(new { message = "Serviço não encontrado" });
+        var entity = await _context.Services
+            .Include(s => s.RoleHours)
+            .FirstOrDefaultAsync(s => s.Id == id);
+        if (entity == null)
+        {
+            return NotFound(new { message = "Serviço não encontrado" });
+        }
 
         var isAdmin = User.IsInRole("Admin");
         var isComercial = User.IsInRole("Comercial");
-        var isEngenheiro = User.IsInRole("Engenheiro");
-        var isEngenheiroOnly = isEngenheiro && !isComercial && !isAdmin;
+        var isEngenheiroOnly = User.IsInRole("Engenheiro") && !isComercial && !isAdmin;
 
         if (isEngenheiroOnly && entity.Type != ServiceType.Externo)
+        {
             return Forbid();
+        }
 
         try
         {
             if (isEngenheiroOnly)
             {
-                entity.UpdateDetails(req.Description, entity.Price, req.DeadlineDays, entity.Type);
+                entity.UpdateOperationalDetails(req.Description, req.DeadlineDays);
             }
             else
             {
-                // Prazo de serviços Externo é definido pelo Engenheiro; Comercial/Admin não o sobrescrevem.
                 var deadlineDays = entity.Type == ServiceType.Externo ? entity.DeadlineDays : req.DeadlineDays;
-                entity.UpdateDetails(req.Description, req.Price, deadlineDays, req.Type);
+                var legacyPrice = req.Price;
+                entity.UpdateDetails(req.Description, legacyPrice, deadlineDays, req.Type);
+                ApplyPricing(entity, req.FinancialPrice, req.CommercialPrice, req.CommercialWeight, legacyPrice);
+                if (req.RoleHours != null)
+                {
+                    entity.ReplaceRoleHours(req.RoleHours.Select(x => (x.Role, x.Hours, x.HourlyRate)));
+                }
             }
 
             await _context.SaveChangesAsync();
-
-            var dto = new ServiceDto
-            {
-                Id = entity.Id,
-                EquipmentId = entity.EquipmentId,
-                Description = entity.Description,
-                Price = PriceRedaction.Redact(entity.Price, User),
-                DeadlineDays = entity.DeadlineDays,
-                Type = entity.Type
-            };
-
-            return Ok(dto);
+            return Ok(ToDto(entity));
         }
         catch (ArgumentException ex)
         {
@@ -178,7 +179,10 @@ public class ServicesController : ControllerBase
             .Include(s => s.ProposalServices)
             .FirstOrDefaultAsync(s => s.Id == id);
 
-        if (entity == null) return NotFound(new { message = "Serviço não encontrado" });
+        if (entity == null)
+        {
+            return NotFound(new { message = "Serviço não encontrado" });
+        }
 
         if (entity.ProposalServices.Any())
         {
@@ -188,5 +192,47 @@ public class ServicesController : ControllerBase
         _context.Services.Remove(entity);
         await _context.SaveChangesAsync();
         return NoContent();
+    }
+
+    private static void ApplyPricing(
+        ServiceModel entity,
+        decimal? financialPrice,
+        decimal? commercialPrice,
+        decimal? commercialWeight,
+        decimal legacyPrice)
+    {
+        entity.UpdatePricing(
+            financialPrice ?? legacyPrice,
+            commercialPrice ?? legacyPrice,
+            commercialWeight ?? 100m);
+    }
+
+    private ServiceDto ToDto(ServiceModel service)
+    {
+        return new ServiceDto
+        {
+            Id = service.Id,
+            EquipmentId = service.EquipmentId,
+            Description = service.Description,
+            Price = PriceRedaction.Redact(service.Price, User),
+            BasePrice = PriceRedaction.Redact(service.BasePrice, User),
+            FinancialPrice = PriceRedaction.Redact(service.FinancialPrice, User),
+            CommercialPrice = PriceRedaction.Redact(service.CommercialPrice, User),
+            CommercialWeight = service.CommercialWeight,
+            DeadlineDays = service.DeadlineDays,
+            Type = service.Type,
+            RoleHours = service.RoleHours
+                .OrderBy(item => item.Role)
+                .Select(item => new ServiceRoleHourDto
+                {
+                    Id = item.Id,
+                    ServiceId = item.ServiceId,
+                    Role = item.Role,
+                    Hours = item.Hours,
+                    HourlyRate = PriceRedaction.Redact(item.HourlyRate, User),
+                    BasePrice = PriceRedaction.Redact(item.BasePrice, User)
+                })
+                .ToList()
+        };
     }
 }

@@ -28,16 +28,20 @@ BEGIN
   CREATE TEMPORARY TABLE SeedServices (
     RowNumber INT NOT NULL AUTO_INCREMENT PRIMARY KEY,
     Id CHAR(36) NOT NULL,
-    Price DECIMAL(18, 2) NOT NULL
+    Price DECIMAL(18, 2) NOT NULL,
+    BasePrice DECIMAL(18, 2) NOT NULL,
+    FinancialPrice DECIMAL(18, 2) NOT NULL,
+    CommercialPrice DECIMAL(18, 2) NOT NULL,
+    CommercialWeight DECIMAL(5, 2) NOT NULL
   );
 
   INSERT INTO SeedClients (Id)
   SELECT Id
-  FROM Clients
+  FROM Companies
   ORDER BY CreatedAt, Id;
 
-  INSERT INTO SeedServices (Id, Price)
-  SELECT Id, Price
+  INSERT INTO SeedServices (Id, Price, BasePrice, FinancialPrice, CommercialPrice, CommercialWeight)
+  SELECT Id, Price, BasePrice, FinancialPrice, CommercialPrice, CommercialWeight
   FROM Services
   ORDER BY CreatedAt, Id;
 
@@ -71,21 +75,29 @@ BEGIN
 
     INSERT INTO Proposals (
       Id,
-      ClientId,
+      CompanyId,
+      Code,
       UserId,
       Status,
       TotalPrice,
       CreatedAt,
-      UpdatedAt
+      UpdatedAt,
+      ApprovedAt
     ) VALUES (
       proposal_id,
       selected_client_id,
+      CONCAT('v', YEAR(selected_created_at), '-', LPAD(9000 + proposal_index, 4, '0'), '-serv-crv'),
       '20000000-0000-0000-0000-000000000001',
       selected_status,
       0,
       selected_created_at,
-      IF(selected_status = 'Emitida', NULL, DATE_ADD(selected_created_at, INTERVAL 2 DAY))
+      IF(selected_status = 'Emitida', NULL, DATE_ADD(selected_created_at, INTERVAL 2 DAY)),
+      IF(selected_status = 'Aprovada', DATE_ADD(selected_created_at, INTERVAL 2 DAY), NULL)
     );
+
+    INSERT INTO ProposalSequences (Year, LastSequence, Version)
+    VALUES (YEAR(selected_created_at), 9000 + proposal_index, 0)
+    ON DUPLICATE KEY UPDATE LastSequence = GREATEST(LastSequence, VALUES(LastSequence));
 
     SET service_count = 2 + (proposal_index MOD 4);
     SET service_index = 1;
@@ -100,6 +112,10 @@ BEGIN
         ProposalId,
         ServiceId,
         PriceAtTime,
+        BasePriceAtTime,
+        FinancialPriceAtTime,
+        CommercialPriceAtTime,
+        CommercialWeightAtTime,
         CreatedAt,
         UpdatedAt
       )
@@ -108,6 +124,10 @@ BEGIN
         proposal_id,
         Id,
         Price,
+        BasePrice,
+        FinancialPrice,
+        CommercialPrice,
+        CommercialWeight,
         selected_created_at,
         NULL
       FROM SeedServices
