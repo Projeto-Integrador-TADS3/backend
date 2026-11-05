@@ -30,15 +30,11 @@ namespace backend_tads3.Data.Migrations
                 nullable: false,
                 defaultValue: 0);
 
-            // Preenche as propostas existentes.
-            // Maior prazo: dos serviços congelados na proposta.
             migrationBuilder.Sql(@"
                 UPDATE Proposals p
                 SET p.MaxDeadlineDays = COALESCE(
                     (SELECT MAX(ps.DeadlineDays) FROM ProposalServices ps WHERE ps.ProposalId = p.Id), 0);");
 
-            // Data da decisão: aprovação; para reprovadas, o último evento de mudança para Reprovada
-            // (ou, sem evento, a última atualização).
             migrationBuilder.Sql(@"
                 UPDATE Proposals p
                 SET p.DecidedAt = p.ApprovedAt
@@ -52,7 +48,6 @@ namespace backend_tads3.Data.Migrations
                     p.CreatedAt)
                 WHERE p.Status = 'Reprovada';");
 
-            // Entrega prevista = aprovação + maior prazo (dias corridos).
             migrationBuilder.Sql(@"
                 UPDATE Proposals p
                 SET p.ExpectedDeliveryAt = DATE_ADD(p.ApprovedAt, INTERVAL p.MaxDeadlineDays DAY)

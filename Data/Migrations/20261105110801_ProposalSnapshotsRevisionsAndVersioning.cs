@@ -638,15 +638,11 @@ namespace backend_tads3.Data.Migrations
                 table: "ProposalItems",
                 column: "ProposalId");
 
-            // ---- Migração de dados: nada do que já existe pode se perder ----
-
-            // 1. A tecnologia antiga (texto rico) vira a tecnologia "Principal" de cada equipamento.
             migrationBuilder.Sql(@"
                 INSERT INTO EquipmentTechnologies (Id, EquipmentId, Name, Description, CreatedAt, UpdatedAt)
                 SELECT UUID(), e.Id, 'Principal', COALESCE(e.Technology, ''), UTC_TIMESTAMP(6), NULL
                 FROM Equipments e;");
 
-            // 2. Snapshot do cliente e do contato principal nas propostas existentes.
             migrationBuilder.Sql(@"
                 UPDATE Proposals p
                 JOIN Companies c ON c.Id = p.CompanyId
@@ -670,7 +666,6 @@ namespace backend_tads3.Data.Migrations
                     p.ClientEmail = x.Email,
                     p.ClientPhone = x.Phone;");
 
-            // 3. Um item por (proposta, equipamento): quantidade 1, 0 amostras, tecnologia "Principal".
             migrationBuilder.Sql(@"
                 INSERT INTO ProposalItems (
                     Id, ProposalId, `Order`, EquipmentId, EquipmentVersion, EquipmentName, EquipmentModelName,
@@ -697,8 +692,7 @@ namespace backend_tads3.Data.Migrations
                 JOIN CriticalAnalyses ca ON ca.Id = e.CriticalAnalysisId
                 JOIN EquipmentTechnologies t ON t.EquipmentId = e.Id AND t.Name = 'Principal';");
 
-            // 4. Serviços das propostas: liga ao item e congela descrição, tipo, prazo e horas.
-            //    RoleHoursJson usa as chaves em PascalCase de ProposalRoleHourSnapshot.
+            // RoleHoursJson usa as chaves em PascalCase de ProposalRoleHourSnapshot.
             migrationBuilder.Sql(@"
                 UPDATE ProposalServices ps
                 JOIN Services s ON s.Id = ps.ServiceId
@@ -719,21 +713,18 @@ namespace backend_tads3.Data.Migrations
                         FROM ServiceRoleHours r
                         WHERE r.ServiceId = s.Id), JSON_ARRAY());");
 
-            // 5. Totais de quantidade.
             migrationBuilder.Sql(@"
                 UPDATE Proposals p
                 SET p.TotalEquipmentQuantity = (
                         SELECT COALESCE(SUM(i.EquipmentQuantity), 0) FROM ProposalItems i WHERE i.ProposalId = p.Id),
                     p.TotalSampleQuantity = 0;");
 
-            // 6. Linha do tempo: evento de criação para as propostas existentes.
             migrationBuilder.Sql(@"
                 INSERT INTO ProposalEvents (Id, ProposalId, Type, FromValue, ToValue, UserId, UserName, CreatedAt, UpdatedAt)
                 SELECT UUID(), p.Id, 'Created', NULL, CONCAT(p.Code, ' Rev.00'), p.UserId, COALESCE(u.Name, 'Sistema'), p.CreatedAt, NULL
                 FROM Proposals p
                 LEFT JOIN Users u ON u.Id = p.UserId;");
 
-            // A coluna antiga só sai depois de copiada.
             migrationBuilder.DropColumn(
                 name: "Technology",
                 table: "Equipments");
@@ -757,7 +748,6 @@ namespace backend_tads3.Data.Migrations
                 nullable: false)
                 .Annotation("MySql:CharSet", "utf8mb4");
 
-            // Devolve a descrição da primeira tecnologia para a coluna antiga.
             migrationBuilder.Sql(@"
                 UPDATE Equipments e
                 JOIN (

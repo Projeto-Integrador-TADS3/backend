@@ -1,19 +1,5 @@
--- =============================================================================
--- EASY — Dados de demonstração
---
--- Popula catálogo (fabricantes, análises críticas, equipamentos com tecnologias,
--- serviços com horas por cargo), clientes com contatos e 14 propostas em vários
--- status, etapas e meses, já no formato atual (itens congelados, quantidades,
--- linha do tempo, prazos).
---
--- Pré-requisitos:
---   1. API iniciada ao menos uma vez (migrations aplicadas).
---   2. Um usuário Admin criado (ver "Primeiro acesso" no README). As propostas
---      ficam em nome do primeiro Admin cadastrado.
---
--- Pode ser executado mais de uma vez: recria apenas os registros de demonstração.
--- Depois de rodar, reinicie a API para gerar o histórico inicial de versões.
--- =============================================================================
+-- Dados de demonstração do EASY. Requer as migrations aplicadas e um usuário Admin.
+-- Pode ser repetido: recria apenas os próprios registros.
 
 SET NAMES utf8mb4;
 
@@ -34,10 +20,8 @@ BEGIN
 
   START TRANSACTION;
 
-  -- Remove as propostas de demonstração anteriores (itens, serviços e eventos saem em cascata).
   DELETE FROM Proposals WHERE Id LIKE '60000000-%';
 
-  -- ---------------------------------------------------------------- Catálogo
   INSERT INTO Manufacturers (Id, Name, Version, CreatedAt, UpdatedAt) VALUES
   ('10000000-0000-0000-0000-000000000001', 'Dell Technologies', 1, now_utc, NULL),
   ('10000000-0000-0000-0000-000000000002', 'HP Enterprise', 1, now_utc, NULL),
@@ -75,7 +59,6 @@ BEGIN
     Requirement = VALUES(Requirement), Scope = VALUES(Scope), CriticalAnalysisId = VALUES(CriticalAnalysisId),
     IsActive = VALUES(IsActive);
 
-  -- Equipamentos com mais de uma tecnologia demonstram a escolha por item na proposta.
   DELETE FROM EquipmentTechnologies WHERE Id LIKE 'a0000000-%';
   INSERT INTO EquipmentTechnologies (Id, EquipmentId, Name, Description, CreatedAt, UpdatedAt) VALUES
   ('a0000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'Rede 10GbE', '<p>Interfaces SFP+ 10 Gb.</p>', now_utc, NULL),
@@ -132,7 +115,6 @@ BEGIN
   ('b0000000-0000-0000-0000-000000000003', '50000000-0000-0000-0000-000000000015', 'Engenheiro', 12, 180, now_utc, NULL),
   ('b0000000-0000-0000-0000-000000000004', '50000000-0000-0000-0000-000000000015', 'Técnico', 6, 140, now_utc, NULL);
 
-  -- ---------------------------------------------------------------- Clientes
   INSERT INTO Companies (Id, Name, TradeName, Cnpj, StateRegistration, MunicipalRegistration, Email, Phone, Website, Segment,
                          ZipCode, Street, Number, Complement, District, City, State, Address, Notes, Version, CreatedAt, UpdatedAt) VALUES
   ('30000000-0000-0000-0000-000000000001', 'Atlas Energia Ltda', 'Atlas Energia', '12.345.678/0001-10', '110.042.490.114', '', 'contato@atlasenergia.com.br', '(11) 4002-1000', 'atlasenergia.com.br', 'Energia',
@@ -159,9 +141,6 @@ BEGIN
   ('80000000-0000-0000-0000-000000000005', '30000000-0000-0000-0000-000000000005', 'Fernanda Rocha', 'fernanda@mercurioretail.com.br', '(51) 98500-5001', 'Operações', now_utc, NULL)
   ON DUPLICATE KEY UPDATE Name = VALUES(Name), Email = VALUES(Email), Phone = VALUES(Phone), Role = VALUES(Role);
 
-  -- ---------------------------------------------------------------- Propostas
-  -- Plano: cabeçalho (cliente, status, etapa, idade) e itens (equipamento, tecnologia,
-  -- quantidades, serviços). O restante é montado a partir do catálogo, como a API faz.
   DROP TEMPORARY TABLE IF EXISTS SeedProposal;
   DROP TEMPORARY TABLE IF EXISTS SeedItem;
   DROP TEMPORARY TABLE IF EXISTS SeedItemService;
@@ -247,7 +226,6 @@ BEGIN
   ('c0000000-0000-0000-0000-000000000019', '50000000-0000-0000-0000-000000000011'),
   ('c0000000-0000-0000-0000-000000000019', '50000000-0000-0000-0000-000000000012');
 
-  -- Cabeçalho com cópia congelada do cliente e do contato principal.
   INSERT INTO Proposals (
     Id, CompanyId, UserId, Code, Revision, Status, Stage, TotalPrice, Notes, RevisionReason,
     ClientName, ClientTradeName, ClientCnpj, ClientStateRegistration, ClientMunicipalRegistration,
@@ -271,7 +249,6 @@ BEGIN
     SELECT x.*, ROW_NUMBER() OVER (PARTITION BY x.CompanyId ORDER BY x.CreatedAt) AS rn FROM Contacts x
   ) ct ON ct.CompanyId = c.Id AND ct.rn = 1;
 
-  -- Itens com cópia congelada do equipamento, tecnologia e análise crítica.
   INSERT INTO ProposalItems (
     Id, ProposalId, `Order`, EquipmentId, EquipmentVersion, EquipmentName, EquipmentModelName,
     ManufacturerId, ManufacturerName, Requirement, Scope, TechnologyId, TechnologyName, TechnologyDescription,
@@ -289,7 +266,6 @@ BEGIN
   JOIN CriticalAnalyses ca ON ca.Id = e.CriticalAnalysisId
   JOIN EquipmentTechnologies t ON t.Id = si.TechnologyId;
 
-  -- Serviços congelados: preço unitário × quantidade de equipamentos.
   INSERT INTO ProposalServices (
     Id, ProposalId, ProposalItemId, ServiceId, ServiceVersion, Description, Type, DeadlineDays,
     PriceAtTime, BasePriceAtTime, FinancialPriceAtTime, CommercialPriceAtTime, CommercialWeightAtTime,
@@ -306,7 +282,6 @@ BEGIN
   JOIN ProposalItems i ON i.Id = sis.ItemId
   JOIN Services s ON s.Id = sis.ServiceId;
 
-  -- Totais, prazos e datas de decisão.
   UPDATE ProposalItems i
   SET i.Subtotal = (SELECT COALESCE(SUM(ps.LineTotal), 0) FROM ProposalServices ps WHERE ps.ProposalItemId = i.Id)
   WHERE i.ProposalId LIKE '60000000-%';
@@ -325,7 +300,6 @@ BEGIN
   SET p.ExpectedDeliveryAt = DATE_ADD(p.ApprovedAt, INTERVAL p.MaxDeadlineDays DAY)
   WHERE p.Id LIKE '60000000-%' AND p.ApprovedAt IS NOT NULL;
 
-  -- Linha do tempo: criação, decisão e etapa atual.
   INSERT INTO ProposalEvents (Id, ProposalId, Type, FromValue, ToValue, UserId, UserName, CreatedAt, UpdatedAt)
   SELECT UUID(), p.Id, 'Created', NULL, CONCAT(p.Code, ' Rev.00'), owner_id, u.Name, p.CreatedAt, NULL
   FROM Proposals p JOIN Users u ON u.Id = owner_id
@@ -344,7 +318,6 @@ BEGIN
   FROM Proposals p JOIN Users u ON u.Id = owner_id
   WHERE p.Id LIKE '60000000-%' AND p.Stage <> 'EmAnalise';
 
-  -- Próximos códigos gerados pela API continuam a sequência.
   INSERT INTO ProposalSequences (Year, LastSequence, Version) VALUES (YEAR(now_utc), 14, 0)
   ON DUPLICATE KEY UPDATE LastSequence = GREATEST(LastSequence, 14);
 

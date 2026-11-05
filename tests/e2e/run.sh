@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# Testes ponta a ponta da API contra um MySQL real, em containers descartáveis.
 # Uso:  ./tests/e2e/run.sh            (todas as baterias)
 #       ./tests/e2e/run.sh seguranca  (só uma: legado | paineis | seguranca)
-# Requer Docker e python3. Não usa nada instalado além disso.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -22,8 +20,7 @@ cleanup
 docker network create "$NET" >/dev/null
 docker run -d --name "$DB" --network "$NET" -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=easy_e2e \
   mysql:8.0 --character-set-server=utf8mb4 >/dev/null
-# Na primeira subida o MySQL roda um servidor temporário (sem rede) para se configurar;
-# só o servidor final aceita TCP. Esperar pela conexão TCP evita pegar o temporário.
+# O servidor temporário de inicialização do MySQL não aceita TCP.
 until docker exec "$DB" mysql -h127.0.0.1 --protocol=TCP -uroot -proot -e "SELECT 1" >/dev/null 2>&1; do sleep 2; done
 
 reset_db() {
@@ -52,7 +49,6 @@ bcrypt_hash() {
 run_legacy() {
   echo "== Propostas + upgrade de banco legado"
   reset_db
-  # Leva o banco à última migration ANTES das mudanças de propostas e insere dados no formato antigo.
   docker run --rm --network "$NET" -v "$BACKEND":/src -w /src -v easy-e2e-nuget:/root/.nuget/packages \
     -e "ConnectionStrings__DefaultConnection=$CONN" "$SDK" bash -c \
     'dotnet tool install --global dotnet-ef --version 8.0.11 >/dev/null && export PATH="$PATH:/root/.dotnet/tools" && dotnet ef database update 20260910002515_ImplementCommercialRequirements >/dev/null'

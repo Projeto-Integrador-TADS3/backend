@@ -1,8 +1,6 @@
 #!/usr/bin/env bash
-# Carrega dados de demonstração no MySQL do docker-compose.
 # Uso:  ./scripts/run-seed.sh            # dados de demonstração
 #       ./scripts/run-seed.sh --volume   # demonstração + 250 propostas de carga
-# Pré-requisitos: API já iniciada (tabelas criadas) e um usuário Admin cadastrado.
 set -euo pipefail
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -22,7 +20,6 @@ if [ "${1:-}" = "--volume" ]; then
   run_sql "$DIR/seed-many-proposals.sql"
 fi
 
-# Reiniciar a API gera o histórico inicial de versões dos cadastros inseridos.
 if docker ps --format '{{.Names}}' | grep -qx "$API_CONTAINER"; then
   docker restart "$API_CONTAINER" >/dev/null && echo "API reiniciada para gerar o histórico de versões."
 fi

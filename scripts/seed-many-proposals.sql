@@ -1,13 +1,4 @@
--- =============================================================================
--- EASY — Propostas em volume (teste de listagem, filtros e painéis)
---
--- Gera 250 propostas distribuídas nos últimos 6 meses, usando o catálogo e os
--- clientes já cadastrados (rode antes o seed-demo-data.sql ou cadastre dados).
--- Status: 40% aprovadas, 20% reprovadas, 40% emitidas, com etapas variadas.
---
--- Os códigos usam o sufixo "-carga" para não consumir a numeração real.
--- Pode ser executado mais de uma vez: substitui as propostas de carga anteriores.
--- =============================================================================
+-- 250 propostas de carga (sufixo "-carga") sobre o catálogo existente. Rode depois do seed-demo-data.sql.
 
 SET NAMES utf8mb4;
 
@@ -41,7 +32,6 @@ BEGIN
   CREATE TEMPORARY TABLE SeedClients (Rn INT AUTO_INCREMENT PRIMARY KEY, Id CHAR(36));
   INSERT INTO SeedClients (Id) SELECT Id FROM Companies ORDER BY CreatedAt, Id;
 
-  -- Equipamentos ativos com ao menos uma tecnologia e um serviço.
   CREATE TEMPORARY TABLE SeedEquipments (Rn INT AUTO_INCREMENT PRIMARY KEY, Id CHAR(36), TechnologyId CHAR(36));
   INSERT INTO SeedEquipments (Id, TechnologyId)
   SELECT e.Id,
@@ -82,7 +72,6 @@ BEGIN
   FROM SeedNumbers n
   JOIN SeedClients c ON c.Rn = ((n.N - 1) MOD client_count) + 1;
 
-  -- 1 ou 2 itens por proposta, em equipamentos diferentes.
   CREATE TEMPORARY TABLE SeedItem (Id CHAR(36) PRIMARY KEY, ProposalId CHAR(36), N INT, Ord INT, EquipmentId CHAR(36), TechnologyId CHAR(36));
   INSERT INTO SeedItem
   SELECT CONCAT('c1000000-0000-0000-0000-', LPAD(sp.N * 10 + k.Ord, 12, '0')), sp.Id, sp.N, k.Ord, e.Id, e.TechnologyId
@@ -131,7 +120,6 @@ BEGIN
   JOIN CriticalAnalyses ca ON ca.Id = e.CriticalAnalysisId
   JOIN EquipmentTechnologies t ON t.Id = si.TechnologyId;
 
-  -- 1 ou 2 serviços do próprio equipamento por item.
   INSERT INTO ProposalServices (
     Id, ProposalId, ProposalItemId, ServiceId, ServiceVersion, Description, Type, DeadlineDays,
     PriceAtTime, BasePriceAtTime, FinancialPriceAtTime, CommercialPriceAtTime, CommercialWeightAtTime,

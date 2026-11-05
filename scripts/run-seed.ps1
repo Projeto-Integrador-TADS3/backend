@@ -1,7 +1,5 @@
-# Carrega dados de demonstração no MySQL do docker-compose.
 # Uso:  .\scripts\run-seed.ps1            # dados de demonstração
 #       .\scripts\run-seed.ps1 -Volume    # demonstração + 250 propostas de carga
-# Pré-requisitos: API já iniciada (tabelas criadas) e um usuário Admin cadastrado.
 param(
   [string]$ContainerName = "backend_tads3_mysql",
   [string]$ApiContainerName = "backend_tads3_api",
@@ -26,7 +24,6 @@ function Invoke-SeedFile([string]$FileName) {
 Invoke-SeedFile "seed-demo-data.sql"
 if ($Volume) { Invoke-SeedFile "seed-many-proposals.sql" }
 
-# Reiniciar a API gera o histórico inicial de versões dos cadastros inseridos.
 if (docker ps --format "{{.Names}}" | Select-String -Pattern "^$ApiContainerName$" -Quiet) {
   docker restart $ApiContainerName | Out-Null
   Write-Host "API reiniciada para gerar o histórico de versões."
