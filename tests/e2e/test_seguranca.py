@@ -97,6 +97,14 @@ _, cl = call("POST", "/api/clients", {"name": "Cliente", "cnpj": "33.333.333/000
 item = {"equipmentId": eq["id"], "technologyId": eq["technologies"][0]["id"], "equipmentQuantity": 3, "sampleQuantity": 1, "serviceIds": [sv["id"]]}
 _, p = call("POST", "/api/proposals", {"clientId": cl["id"], "items": [item]}, token=COM, expect=201)
 
+# ---- erros: formato único { message } também para dados inválidos
+_, bad_body = call("POST", "/api/proposals", {"clientId": "nao-e-guid", "items": []}, token=COM, expect=400)
+check(isinstance(bad_body, dict) and bad_body.get("message") == 'Dados inválidos no campo "clientId".'
+      and bad_body.get("errors") == {"clientId": ["Valor inválido."]},
+      f"erros: validação devolve message + errors ({str(bad_body)[:120]})")
+_, nf = call("GET", "/api/proposals/00000000-0000-0000-0000-000000000001", token=COM, expect=404)
+check(nf == {"message": "Proposta não encontrada"} or (isinstance(nf, dict) and nf.get("message") == "Proposta não encontrada"), "erros: 404 com message")
+
 # ---- preço: lista de permissão
 _, se = call("GET", f"/api/services/{sv['id']}", token=ENG, expect=200)
 check("price" not in keys(se) and "hourlyrate" not in keys(se), "preço: engenheiro sem preço no serviço")

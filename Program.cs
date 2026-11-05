@@ -14,7 +14,8 @@ using Amazon.S3;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .ConfigureApiBehaviorOptions(options => options.InvalidModelStateResponseFactory = Utils.ValidationErrorResponse.Build);
 
 Utils.MoneySerialization.AssertDtosClassified(typeof(Program).Assembly);
 builder.Services.AddOptions<Microsoft.AspNetCore.Mvc.JsonOptions>()
@@ -164,6 +165,8 @@ builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<ProposalCodeGenerator>();
 builder.Services.AddScoped<ProposalNotifier>();
 builder.Services.AddScoped<ProposalEditLocks>();
+builder.Services.AddScoped<ProposalService>();
+builder.Services.AddScoped<RoleDashboardService>();
 builder.Services.AddExceptionHandler<Utils.ApiExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddSignalR();

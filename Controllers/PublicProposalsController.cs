@@ -30,7 +30,7 @@ public class PublicProposalsController : ControllerBase
 
     [HttpGet("{token}")]
     [ProducesResponseType(statusCode: 200, type: typeof(PublicProposalDto))]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<PublicProposalDto>> Get([FromRoute] string token)
     {
         var proposal = await LoadAsync(token, tracking: false);
@@ -39,17 +39,17 @@ public class PublicProposalsController : ControllerBase
 
     [HttpPost("{token}/approve")]
     [ProducesResponseType(statusCode: 200, type: typeof(PublicProposalDto))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
-    [ProducesResponseType(statusCode: 409, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
+    [ProducesResponseType(statusCode: 409, type: typeof(ApiErrorDto))]
     public Task<ActionResult<PublicProposalDto>> Approve([FromRoute] string token, [FromBody] PublicDecisionRequest? req) =>
         DecideAsync(token, req, ProposalStatus.Aprovada);
 
     [HttpPost("{token}/reject")]
     [ProducesResponseType(statusCode: 200, type: typeof(PublicProposalDto))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
-    [ProducesResponseType(statusCode: 409, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
+    [ProducesResponseType(statusCode: 409, type: typeof(ApiErrorDto))]
     public Task<ActionResult<PublicProposalDto>> Reject([FromRoute] string token, [FromBody] PublicDecisionRequest? req) =>
         DecideAsync(token, req, ProposalStatus.Reprovada);
 

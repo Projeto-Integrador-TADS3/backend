@@ -40,7 +40,7 @@ public class ManufacturersController : ControllerBase
 
     [HttpGet("{id}")]
     [ProducesResponseType(statusCode: 200, type: typeof(ManufacturerDto))]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<ManufacturerDto>> GetById([FromRoute] Guid id)
     {
         var entity = await _context.Manufacturers.FindAsync(id);
@@ -57,7 +57,7 @@ public class ManufacturersController : ControllerBase
     [HttpPost]
     [Authorize(Roles = "Comercial,Admin")]
     [ProducesResponseType(statusCode: 201, type: typeof(ManufacturerDto))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<ManufacturerDto>> Create([FromBody] CreateManufacturerRequest req)
     {
         try
@@ -92,8 +92,8 @@ public class ManufacturersController : ControllerBase
     [HttpPut("{id}")]
     [Authorize(Roles = "Comercial,Admin")]
     [ProducesResponseType(statusCode: 200, type: typeof(ManufacturerDto))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<ManufacturerDto>> Update([FromRoute] Guid id, [FromBody] UpdateManufacturerRequest req)
     {
         var entity = await _context.Manufacturers.FindAsync(id);
@@ -129,8 +129,8 @@ public class ManufacturersController : ControllerBase
     [HttpDelete("{id}")]
     [Authorize(Roles = "Comercial,Admin")]
     [ProducesResponseType(statusCode: 204)]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     public async Task<IActionResult> Delete([FromRoute] Guid id)
     {
         var entity = await _context.Manufacturers

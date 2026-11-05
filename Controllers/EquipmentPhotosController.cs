@@ -47,7 +47,7 @@ public class EquipmentPhotosController : ControllerBase
 
     [HttpGet]
     [ProducesResponseType(typeof(IEnumerable<EquipmentPhotoDto>), 200)]
-    [ProducesResponseType(typeof(ProblemDetails), 404)]
+    [ProducesResponseType(typeof(ApiErrorDto), 404)]
     public async Task<ActionResult<IEnumerable<EquipmentPhotoDto>>> List(
         [FromRoute] Guid equipmentId,
         CancellationToken ct)
@@ -78,9 +78,9 @@ public class EquipmentPhotosController : ControllerBase
     [RequestSizeLimit(MaxFileBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = MaxFileBytes)]
     [ProducesResponseType(typeof(EquipmentPhotoDto), 201)]
-    [ProducesResponseType(typeof(ProblemDetails), 400)]
-    [ProducesResponseType(typeof(ProblemDetails), 404)]
-    [ProducesResponseType(typeof(ProblemDetails), 409)]
+    [ProducesResponseType(typeof(ApiErrorDto), 400)]
+    [ProducesResponseType(typeof(ApiErrorDto), 404)]
+    [ProducesResponseType(typeof(ApiErrorDto), 409)]
     public async Task<ActionResult<EquipmentPhotoDto>> Upload(
         [FromRoute] Guid equipmentId,
         [FromForm] IFormFile file,
@@ -163,7 +163,7 @@ public class EquipmentPhotosController : ControllerBase
 
     [HttpPatch("{photoId:guid}/promote")]
     [ProducesResponseType(typeof(EquipmentPhotoDto), 200)]
-    [ProducesResponseType(typeof(ProblemDetails), 404)]
+    [ProducesResponseType(typeof(ApiErrorDto), 404)]
     public async Task<ActionResult<EquipmentPhotoDto>> Promote(
         [FromRoute] Guid equipmentId,
         [FromRoute] Guid photoId,
@@ -197,7 +197,7 @@ public class EquipmentPhotosController : ControllerBase
 
     [HttpPatch("{photoId:guid}/reorder")]
     [ProducesResponseType(typeof(EquipmentPhotoDto), 200)]
-    [ProducesResponseType(typeof(ProblemDetails), 404)]
+    [ProducesResponseType(typeof(ApiErrorDto), 404)]
     public async Task<ActionResult<EquipmentPhotoDto>> Reorder(
         [FromRoute] Guid equipmentId,
         [FromRoute] Guid photoId,
@@ -227,7 +227,7 @@ public class EquipmentPhotosController : ControllerBase
 
     [HttpDelete("{photoId:guid}")]
     [ProducesResponseType(204)]
-    [ProducesResponseType(typeof(ProblemDetails), 404)]
+    [ProducesResponseType(typeof(ApiErrorDto), 404)]
     public async Task<IActionResult> Delete(
         [FromRoute] Guid equipmentId,
         [FromRoute] Guid photoId,

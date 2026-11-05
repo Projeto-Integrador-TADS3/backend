@@ -24,7 +24,7 @@ public class DashboardController : ControllerBase
 
     [HttpGet("summary")]
     [ProducesResponseType(statusCode: 200, type: typeof(DashboardSummaryDto))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<DashboardSummaryDto>> GetSummary(
         [FromQuery] int? month,
         [FromQuery] int? year)

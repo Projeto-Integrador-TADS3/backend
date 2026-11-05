@@ -40,7 +40,7 @@ public class ServicesController : ControllerBase
 
     [HttpGet("{id}")]
     [ProducesResponseType(statusCode: 200, type: typeof(ServiceDto))]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<ServiceDto>> GetById([FromRoute] Guid id)
     {
         var service = await _context.Services
@@ -56,7 +56,7 @@ public class ServicesController : ControllerBase
     [HttpPost]
     [Authorize]
     [ProducesResponseType(statusCode: 201, type: typeof(ServiceDto))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<ServiceDto>> Create([FromBody] CreateServiceRequest req)
     {
         var isAdmin = User.IsInRole("Admin");
@@ -120,8 +120,8 @@ public class ServicesController : ControllerBase
     [HttpPut("{id}")]
     [Authorize]
     [ProducesResponseType(statusCode: 200, type: typeof(ServiceDto))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<ServiceDto>> Update([FromRoute] Guid id, [FromBody] UpdateServiceRequest req)
     {
         var entity = await _context.Services
@@ -182,8 +182,8 @@ public class ServicesController : ControllerBase
     [HttpDelete("{id}")]
     [Authorize]
     [ProducesResponseType(statusCode: 204)]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     public async Task<IActionResult> Delete([FromRoute] Guid id)
     {
         var entity = await _context.Services

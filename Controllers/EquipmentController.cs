@@ -55,7 +55,7 @@ public class EquipmentController : ControllerBase
 
     [HttpGet("{id}")]
     [ProducesResponseType(statusCode: 200, type: typeof(EquipmentDto))]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<EquipmentDto>> GetById([FromRoute] Guid id)
     {
         var eq = await WithDetails(_context.Equipments)
@@ -69,7 +69,7 @@ public class EquipmentController : ControllerBase
     [HttpPost]
     [Authorize]
     [ProducesResponseType(statusCode: 201, type: typeof(EquipmentDto))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<EquipmentDto>> Create([FromBody] CreateEquipmentRequest req)
     {
         try
@@ -102,8 +102,8 @@ public class EquipmentController : ControllerBase
     [HttpPut("{id}")]
     [Authorize]
     [ProducesResponseType(statusCode: 200, type: typeof(EquipmentDto))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<EquipmentDto>> Update([FromRoute] Guid id, [FromBody] UpdateEquipmentRequest req)
     {
         var entity = await WithDetails(_context.Equipments)
@@ -141,7 +141,7 @@ public class EquipmentController : ControllerBase
     [HttpPatch("{id}/toggle")]
     [Authorize]
     [ProducesResponseType(statusCode: 200, type: typeof(EquipmentDto))]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<EquipmentDto>> Toggle([FromRoute] Guid id)
     {
         var entity = await WithDetails(_context.Equipments)
@@ -161,8 +161,8 @@ public class EquipmentController : ControllerBase
     [HttpDelete("{id}")]
     [Authorize]
     [ProducesResponseType(statusCode: 204)]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     public async Task<IActionResult> Delete([FromRoute] Guid id)
     {
         var entity = await _context.Equipments

@@ -26,7 +26,7 @@ public class VersionsController : ControllerBase
 
     [HttpGet]
     [ProducesResponseType(statusCode: 200, type: typeof(IEnumerable<EntityVersionDto>))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<IEnumerable<EntityVersionDto>>> Get(
         [FromQuery] string entityName,
         [FromQuery] Guid entityId)

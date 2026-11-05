@@ -39,7 +39,7 @@ public class AuthController : ControllerBase
     [HttpPost("login")]
     [AllowAnonymous]
     [ProducesResponseType(statusCode: 200, type: typeof(LoginResponse))]
-    [ProducesResponseType(statusCode: 401, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 401, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<LoginResponse>> Login([FromBody] LoginRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Email) || string.IsNullOrWhiteSpace(request.Password))
@@ -70,7 +70,7 @@ public class AuthController : ControllerBase
     [HttpPost("login/cpf")]
     [AllowAnonymous]
     [ProducesResponseType(statusCode: 200, type: typeof(LoginResponse))]
-    [ProducesResponseType(statusCode: 401, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 401, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<LoginResponse>> LoginCpf([FromBody] CpfLoginRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.Cpf) || string.IsNullOrWhiteSpace(request.Password))
@@ -95,7 +95,7 @@ public class AuthController : ControllerBase
     [HttpPost("refresh")]
     [AllowAnonymous]
     [ProducesResponseType(statusCode: 200, type: typeof(LoginResponse))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<LoginResponse>> Refresh([FromBody] DTOs.RefreshRequest request)
     {
         if (string.IsNullOrWhiteSpace(request.RefreshToken))
@@ -125,8 +125,8 @@ public class AuthController : ControllerBase
     [HttpPost("register")]
     [AllowAnonymous]
     [ProducesResponseType(statusCode: 201, type: typeof(UserAuthDto))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
-    [ProducesResponseType(statusCode: 409, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
+    [ProducesResponseType(statusCode: 409, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<UserAuthDto>> Register([FromBody] RegisterRequest request)
     {
         // Validações básicas

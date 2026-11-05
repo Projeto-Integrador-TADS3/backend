@@ -36,7 +36,7 @@ public class ClientsController : ControllerBase
 
     [HttpGet("{id}")]
     [ProducesResponseType(statusCode: 200, type: typeof(ClientDto))]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<ClientDto>> GetById([FromRoute] Guid id)
     {
         var company = await _context.Companies
@@ -52,7 +52,7 @@ public class ClientsController : ControllerBase
     [HttpGet("{id}/overview")]
     [Authorize]
     [ProducesResponseType(statusCode: 200, type: typeof(ClientOverviewDto))]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<ClientOverviewDto>> GetOverview([FromRoute] Guid id)
     {
         var company = await _context.Companies
@@ -123,7 +123,7 @@ public class ClientsController : ControllerBase
     [HttpPost]
     [Authorize(Roles = "Comercial,Admin")]
     [ProducesResponseType(statusCode: 201, type: typeof(ClientDto))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<ClientDto>> Create([FromBody] CreateClientRequest req)
     {
         try
@@ -160,8 +160,8 @@ public class ClientsController : ControllerBase
     [HttpPut("{id}")]
     [Authorize(Roles = "Comercial,Admin")]
     [ProducesResponseType(statusCode: 200, type: typeof(ClientDto))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<ClientDto>> Update([FromRoute] Guid id, [FromBody] UpdateClientRequest req)
     {
         var company = await _context.Companies
@@ -203,8 +203,8 @@ public class ClientsController : ControllerBase
     [HttpDelete("{id}")]
     [Authorize(Roles = "Comercial,Admin")]
     [ProducesResponseType(statusCode: 204)]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     public async Task<IActionResult> Delete([FromRoute] Guid id)
     {
         var company = await _context.Companies

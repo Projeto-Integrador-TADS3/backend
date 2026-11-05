@@ -15,14 +15,20 @@ CONN="Server=$DB;Port=3306;Database=easy_e2e;User=root;Password=root;CharSet=utf
 export E2E_API="http://localhost:$PORT" E2E_DB_CONTAINER="$DB" E2E_LOCK_LEASE="$LOCK_LEASE"
 ONLY="${1:-}"
 
-cleanup() { docker rm -f "$API" "$DB" >/dev/null 2>&1 || true; docker network rm "$NET" >/dev/null 2>&1 || true; }
+cleanup() { docker rm -f -v "$API" "$DB" >/dev/null 2>&1 || true; docker network rm "$NET" >/dev/null 2>&1 || true; }
 trap cleanup EXIT
 cleanup
 docker network create "$NET" >/dev/null
 docker run -d --name "$DB" --network "$NET" -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=easy_e2e \
   mysql:8.0 --character-set-server=utf8mb4 >/dev/null
 # O servidor temporário de inicialização do MySQL não aceita TCP.
-until docker exec "$DB" mysql -h127.0.0.1 --protocol=TCP -uroot -proot -e "SELECT 1" >/dev/null 2>&1; do sleep 2; done
+for attempt in $(seq 1 90); do
+  docker exec "$DB" mysql -h127.0.0.1 --protocol=TCP -uroot -proot -e "SELECT 1" >/dev/null 2>&1 && break
+  if [ "$(docker inspect -f '{{.State.Running}}' "$DB" 2>/dev/null)" != "true" ] || [ "$attempt" = 90 ]; then
+    echo "MySQL de teste não subiu:"; docker logs --tail 20 "$DB"; exit 1
+  fi
+  sleep 2
+done
 
 reset_db() {
   docker stop "$API" >/dev/null 2>&1 || true

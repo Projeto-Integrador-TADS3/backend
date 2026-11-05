@@ -1,6 +1,7 @@
 namespace Queries;
 
 using DTOs;
+using Microsoft.EntityFrameworkCore;
 using Models;
 
 public static class ProposalFilters
@@ -66,6 +67,33 @@ public static class ProposalFilters
 
         return query;
     }
+
+    public static IQueryable<ProposalModel> Sort(this IQueryable<ProposalModel> query, string? sort, bool canSeePrices)
+    {
+        return (sort ?? "-createdAt") switch
+        {
+            "createdAt" => query.OrderBy(p => p.CreatedAt),
+            "client" => query.OrderBy(p => p.ClientName).ThenByDescending(p => p.CreatedAt),
+            "-client" => query.OrderByDescending(p => p.ClientName).ThenByDescending(p => p.CreatedAt),
+            "value" when canSeePrices => query.OrderBy(p => p.TotalPrice),
+            "-value" when canSeePrices => query.OrderByDescending(p => p.TotalPrice),
+            "status" => query.OrderBy(p => p.Status).ThenByDescending(p => p.CreatedAt),
+            "code" => query.OrderBy(p => p.Code).ThenBy(p => p.Revision),
+            "-code" => query.OrderByDescending(p => p.Code).ThenByDescending(p => p.Revision),
+            "delivery" => query.OrderBy(p => p.ExpectedDeliveryAt == null).ThenBy(p => p.ExpectedDeliveryAt),
+            "-delivery" => query.OrderBy(p => p.ExpectedDeliveryAt == null).ThenByDescending(p => p.ExpectedDeliveryAt),
+            "quantity" => query.OrderBy(p => p.TotalEquipmentQuantity),
+            "-quantity" => query.OrderByDescending(p => p.TotalEquipmentQuantity),
+            _ => query.OrderByDescending(p => p.CreatedAt)
+        };
+    }
+
+    public static IQueryable<ProposalModel> WithDetails(this IQueryable<ProposalModel> query) =>
+        query
+            .Include(p => p.User)
+            .Include(p => p.Items).ThenInclude(i => i.Services)
+            .Include(p => p.Events)
+            .AsSplitQuery();
 
     public static IQueryable<ProposalRow> SelectRows(this IQueryable<ProposalModel> query) =>
         query.Select(p => new ProposalRow

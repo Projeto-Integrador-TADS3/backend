@@ -23,7 +23,7 @@ public class ClientReportsController : ControllerBase
 
     [HttpGet]
     [ProducesResponseType(statusCode: 200, type: typeof(IEnumerable<ClientReportDto>))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<IEnumerable<ClientReportDto>>> Get(
         [FromQuery] Guid? clientId,
         [FromQuery(Name = "from")] DateTime? fromDate,

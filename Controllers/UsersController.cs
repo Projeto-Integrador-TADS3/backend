@@ -48,7 +48,7 @@ public class UsersController : ControllerBase
     [HttpGet("{id}")]
     [Authorize]
     [ProducesResponseType(statusCode: 200, type: typeof(UserAuthDto))]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<UserAuthDto>> GetById([FromRoute] Guid id)
     {
         var isSelf = User.FindFirst(ClaimTypes.NameIdentifier)?.Value == id.ToString();
@@ -75,8 +75,8 @@ public class UsersController : ControllerBase
     [HttpPut("{id}")]
     [Authorize(Roles = "Admin")]
     [ProducesResponseType(statusCode: 200, type: typeof(UserAuthDto))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<UserAuthDto>> Update([FromRoute] Guid id, [FromBody] UpdateUserRequest req)
     {
         var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == id);
@@ -147,8 +147,8 @@ public class UsersController : ControllerBase
     [HttpDelete("{id}")]
     [Authorize(Roles = "Admin")]
     [ProducesResponseType(statusCode: 204)]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     public async Task<IActionResult> Delete([FromRoute] Guid id)
     {
         var currentUserId = User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;

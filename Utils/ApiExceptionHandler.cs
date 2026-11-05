@@ -19,6 +19,7 @@ public sealed class ApiExceptionHandler : IExceptionHandler
         var (status, message) = exception switch
         {
             Services.ProposalLockedException ex => (StatusCodes.Status409Conflict, ex.Message),
+            NotFoundException ex => (StatusCodes.Status404NotFound, ex.Message),
             DomainException ex => (StatusCodes.Status400BadRequest, ex.Message),
             ArgumentException ex => (StatusCodes.Status400BadRequest, ex.Message),
             DbUpdateConcurrencyException => (StatusCodes.Status409Conflict, ConflictMessage),
@@ -41,3 +42,5 @@ public sealed class ApiExceptionHandler : IExceptionHandler
 }
 
 public sealed class DomainException(string message) : Exception(message);
+
+public sealed class NotFoundException(string message) : Exception(message);

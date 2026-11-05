@@ -105,7 +105,7 @@ As chaves podem ser definidas no `appsettings.json` ou por variáveis de ambient
 Regras transversais:
 
 - **Valores monetários:** todo campo de valor nos DTOs é marcado com `[Money]` e omitido da resposta para quem não é Comercial ou Admin (`Utils/MoneySerialization.cs`). A API não inicia se algum DTO tiver um campo com nome de valor (`Price`, `Value`, `Revenue`…) sem classificação explícita, o que impede vazamentos por esquecimento. Os controllers também anulam esses valores antes de montar a resposta (`PriceRedaction`), como segunda camada de proteção. A única exceção são os DTOs marcados com `[ClientFacing]`, usados no link público, em que o cliente vê os valores da própria proposta.
-- **Erros:** violação de regra de negócio retorna `400`; gravações simultâneas conflitantes, como duas revisões da mesma proposta, retornam `409`; falhas inesperadas retornam `500` sem detalhes internos. O corpo é sempre `{ "message": "..." }` (`Utils/ApiExceptionHandler.cs`).
+- **Erros:** violação de regra de negócio retorna `400`; gravações simultâneas conflitantes, como duas revisões da mesma proposta, retornam `409`; falhas inesperadas retornam `500` sem detalhes internos. O corpo é sempre `{ "message": "..." }` (`Utils/ApiExceptionHandler.cs`); em dados inválidos, vem também `errors` com as mensagens por campo. No Swagger, esse formato aparece como `ApiErrorDto`.
 - **Datas:** gravadas e retornadas em UTC (sufixo `Z`). Filtros e agrupamentos por dia ou mês seguem o horário de Brasília.
 
 ## Funcionalidades principais
@@ -113,6 +113,7 @@ Regras transversais:
 - **Propostas congeladas:** cada proposta guarda uma cópia completa do cliente, contato, equipamentos, tecnologias, análises críticas, serviços, horas e preços no momento da emissão. Alterações posteriores no cadastro não afetam propostas existentes.
 - **Itens com quantidades:** cada item combina um equipamento, uma tecnologia, a quantidade de equipamentos, a quantidade de amostras e um ou mais serviços. O subtotal é a soma dos serviços multiplicada pela quantidade de equipamentos.
 - **Revisões:** editar uma proposta cria uma nova revisão (Rev.00, Rev.01…). A anterior permanece congelada e é marcada como substituída.
+- **Uma pessoa edita por vez:** quem abre a edição de uma proposta recebe uma trava renovada automaticamente (`POST/DELETE /api/proposals/{id}/lock`), que vence em 2 minutos sem renovação (`ProposalLocks:LeaseSeconds`). Enquanto ela estiver ativa, os demais veem quem está editando e não conseguem revisar, aprovar, reprovar, mudar a etapa, excluir nem aceitar pelo link. Só um Admin pode assumir a edição de outra pessoa.
 - **Linha do tempo:** criação, revisões e mudanças de status e de etapa ficam registradas com autor e data.
 - **Aceite pelo cliente:** `POST /api/proposals/{id}/share-link` gera um link assinado, válido por 30 dias. Com ele, o cliente consulta e responde a proposta sem login, sem ver a composição interna de custos.
 - **Versionamento de cadastros:** equipamentos, serviços, análises críticas, clientes e fabricantes guardam número de versão e uma cópia de cada versão (`GET /api/versions`).
@@ -130,7 +131,7 @@ Os testes ponta a ponta sobem um MySQL e a API em contêineres descartáveis e v
 
 ```bash
 ./tests/e2e/run.sh              # todas as baterias
-./tests/e2e/run.sh seguranca    # apenas uma: legado | paineis | seguranca
+./tests/e2e/run.sh seguranca    # apenas uma: legado | paineis | seguranca | trava
 ```
 
 | Bateria | O que cobre |
@@ -138,6 +139,7 @@ Os testes ponta a ponta sobem um MySQL e a API em contêineres descartáveis e v
 | `legado` | Atualização de um banco com dados no formato antigo, criação de propostas, congelamento, revisões, versionamento e ocultação de valores. |
 | `paineis` | Listagem com filtros, paginação e totais, exportação CSV e os painéis comercial e de engenharia. |
 | `seguranca` | Cadastro restrito, gestão de usuários, bloqueio sem login, valores por perfil, link do cliente e versionamento de contatos. |
+| `trava` | Trava de edição: uma pessoa edita por vez, bloqueios para os demais, renovação, Admin assumindo, expiração e revisões simultâneas. |
 
 Requisitos: Docker e Python 3. Os contêineres são removidos ao final.
 
@@ -151,7 +153,7 @@ backend/
 ├── Hubs/               # Hub SignalR de propostas
 ├── Models/             # Entidades de domínio e regras de negócio
 ├── Queries/            # Filtros e projeções de propostas
-├── Services/           # Autenticação, notificações, links de proposta, exportação CSV
+├── Services/           # Regras de propostas e painéis, trava de edição, autenticação, notificações, links, CSV
 ├── Utils/              # Ocultação de valores, tratamento de erros, fuso horário
 ├── scripts/            # Dados de demonstração e provisionamento do S3
 └── tests/e2e/          # Testes ponta a ponta
