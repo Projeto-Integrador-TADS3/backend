@@ -8,4 +8,5 @@ public class ProposalsHub : Hub
 {
     public const string Route = "/hubs/proposals";
     public const string ProposalChanged = "proposalChanged";
+    public const string ProposalLockChanged = "proposalLockChanged";
 }

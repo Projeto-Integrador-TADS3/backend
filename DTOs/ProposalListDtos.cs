@@ -27,6 +27,7 @@ public class ProposalListItemDto
     public DateTime? UpdatedAt { get; set; }
     public DateTime? ApprovedAt { get; set; }
     public DateTime? DecidedAt { get; set; }
+    public string? EditingByUserName { get; set; }
     public int ItemsCount { get; set; }
     public int TotalEquipmentQuantity { get; set; }
     public int TotalSampleQuantity { get; set; }

@@ -129,6 +129,7 @@ public class ProposalDto
     public int TotalSampleQuantity { get; set; }
     public List<ProposalItemDto> Items { get; set; } = new();
     public List<ProposalEventDto> Events { get; set; } = new();
+    public ProposalEditLockDto? EditLock { get; set; }
 }
 
 public class ProposalRevisionSummaryDto

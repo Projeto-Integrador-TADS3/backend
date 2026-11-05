@@ -37,4 +37,24 @@ public class ProposalNotifier
             _logger.LogWarning(ex, "Falha ao notificar alteração da proposta {ProposalId}", proposal.Id);
         }
     }
+
+    public async Task NotifyLockAsync(string code, Guid proposalId, ProposalEditLockModel? editLock)
+    {
+        try
+        {
+            await _hub.Clients.All.SendAsync(ProposalsHub.ProposalLockChanged, new
+            {
+                proposalId,
+                code,
+                userId = editLock?.UserId,
+                userName = editLock?.UserName,
+                acquiredAt = editLock?.AcquiredAt,
+                expiresAt = editLock?.ExpiresAt
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Falha ao notificar a trava de edição da proposta {ProposalId}", proposalId);
+        }
+    }
 }

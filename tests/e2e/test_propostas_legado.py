@@ -120,6 +120,7 @@ _, sv = call("GET", f"/api/versions?entityName=Service&entityId={S1}", token=ENG
 check(money_keys([v["snapshot"] for v in sv]) == [], "engenheiro: snapshot de versão sem valor")
 
 # 7. Revisões
+call("POST", f"/api/proposals/{np['id']}/lock", {}, token=COM, expect=200)
 _, rev = call("POST", f"/api/proposals/{np['id']}/revisions", {"revisionReason": "cliente pediu 200", "items": [dict(items[0], equipmentQuantity=200)]}, token=COM, expect=201)
 check(rev["revision"] == 1 and rev["displayCode"].endswith("Rev.01") and rev["code"] == np["code"], "revisão: Rev.01 com mesmo código")
 check(rev["totalPrice"] == 200 * (999 + 50), f"revisão usa preço atual do cadastro (veio {rev['totalPrice']})")

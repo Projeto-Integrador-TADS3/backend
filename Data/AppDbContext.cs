@@ -38,6 +38,7 @@ public class AppDbContext : DbContext
     public DbSet<ProposalItemModel> ProposalItems => Set<ProposalItemModel>();
     public DbSet<ProposalEventModel> ProposalEvents => Set<ProposalEventModel>();
     public DbSet<EntityVersionModel> EntityVersions => Set<EntityVersionModel>();
+    public DbSet<ProposalEditLockModel> ProposalEditLocks => Set<ProposalEditLockModel>();
 
     // O MySQL devolve DateTime sem Kind; marcar como UTC faz o JSON sair com "Z".
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -131,7 +132,8 @@ public class AppDbContext : DbContext
                 && e.Entity is not RefreshToken
                 && e.Entity is not ProposalSequenceModel
                 && e.Entity is not EntityVersionModel
-                && e.Entity is not ProposalEventModel)
+                && e.Entity is not ProposalEventModel
+                && e.Entity is not ProposalEditLockModel)
             .ToList();
 
         var logs = new List<AuditLogModel>();

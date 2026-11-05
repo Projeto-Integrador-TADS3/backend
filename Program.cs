@@ -163,6 +163,7 @@ builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<ProposalCodeGenerator>();
 builder.Services.AddScoped<ProposalNotifier>();
+builder.Services.AddScoped<ProposalEditLocks>();
 builder.Services.AddExceptionHandler<Utils.ApiExceptionHandler>();
 builder.Services.AddProblemDetails();
 builder.Services.AddSignalR();

@@ -19,12 +19,14 @@ public class ProposalsController : ControllerBase
     private readonly AppDbContext _context;
     private readonly ProposalCodeGenerator _codeGenerator;
     private readonly ProposalNotifier _notifier;
+    private readonly ProposalEditLocks _locks;
 
-    public ProposalsController(AppDbContext context, ProposalCodeGenerator codeGenerator, ProposalNotifier notifier)
+    public ProposalsController(AppDbContext context, ProposalCodeGenerator codeGenerator, ProposalNotifier notifier, ProposalEditLocks locks)
     {
         _context = context;
         _codeGenerator = codeGenerator;
         _notifier = notifier;
+        _locks = locks;
     }
 
     [HttpGet]
@@ -78,10 +80,18 @@ public class ProposalsController : ControllerBase
             .SelectRows()
             .ToListAsync();
 
+        var locks = await _locks.GetActiveAsync(rows.Where(r => r.IsCurrentRevision).Select(r => r.Code));
+        var items = rows.Select(r =>
+        {
+            var item = ToListItem(r);
+            item.EditingByUserName = r.IsCurrentRevision ? locks.GetValueOrDefault(r.Code)?.UserName : null;
+            return item;
+        }).ToList();
+
         var totalCount = totalsRows.Count;
         return Ok(new ProposalListResponseDto
         {
-            Items = rows.Select(ToListItem).ToList(),
+            Items = items,
             Page = page,
             PageSize = pageSize,
             TotalCount = totalCount,
@@ -131,7 +141,7 @@ public class ProposalsController : ControllerBase
             return NotFound(new { message = "Proposta não encontrada" });
         }
 
-        return Ok(ToDto(proposal));
+        return Ok(await WithLockAsync(ToDto(proposal), proposal));
     }
 
     [HttpGet("{id}/revisions")]
@@ -234,12 +244,14 @@ public class ProposalsController : ControllerBase
             return BadRequest(new { message = "ID do usuário não informado ou inválido no token" });
         }
 
+        await _locks.EnsureHeldByAsync(current.Code, User.GetUserId());
+
         var company = await LoadCompanyAsync(req.ClientId is { } cid && cid != Guid.Empty ? cid : current.CompanyId);
         var contact = ResolveContact(company, req.ContactId ?? current.ContactId);
         var catalog = await LoadCatalogAsync(req.Items);
 
         // Revisões simultâneas colidem no índice único (Code, Revision) e viram 409.
-        return await SaveNewProposalAsync(ProposalChangeAction.Revised, () =>
+        var result = await SaveNewProposalAsync(ProposalChangeAction.Revised, async () =>
         {
             var created = new ProposalModel(
                 company.Id,
@@ -260,8 +272,73 @@ public class ProposalsController : ControllerBase
                 User.GetUserName());
 
             current.MarkSuperseded(created.Id);
-            return Task.FromResult(created);
+            await _locks.RemoveAsync(current.Code);
+            return created;
         });
+
+        await _notifier.NotifyLockAsync(current.Code, current.Id, null);
+        return result;
+    }
+
+    [HttpPost("{id}/lock")]
+    [Authorize(Roles = "Comercial,Admin")]
+    [ProducesResponseType(statusCode: 200, type: typeof(ProposalEditLockDto))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 409, type: typeof(ProblemDetails))]
+    public async Task<ActionResult<ProposalEditLockDto>> AcquireLock([FromRoute] Guid id, [FromBody] AcquireProposalLockRequest? req)
+    {
+        var proposal = await _context.Proposals.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id);
+        if (proposal == null)
+        {
+            return NotFound(new { message = "Proposta não encontrada" });
+        }
+
+        if (!proposal.IsCurrentRevision)
+        {
+            return BadRequest(new { message = "Apenas a revisão atual pode ser editada." });
+        }
+
+        if (proposal.Status == ProposalStatus.Aprovada)
+        {
+            return BadRequest(new { message = "Proposta aprovada não pode ser revisada." });
+        }
+
+        if (User.GetUserId() is not { } userId)
+        {
+            return Unauthorized();
+        }
+
+        try
+        {
+            var force = req?.Force == true && User.IsInRole("Admin");
+            var acquired = await _locks.AcquireAsync(proposal, userId, User.GetUserName(), force);
+            return Ok(_locks.ToDto(acquired, userId));
+        }
+        catch (ProposalLockedException ex)
+        {
+            return Conflict(new { message = ex.Message, @lock = ex.Holder == null ? null : _locks.ToDto(ex.Holder, userId) });
+        }
+    }
+
+    [HttpDelete("{id}/lock")]
+    [Authorize(Roles = "Comercial,Admin")]
+    [ProducesResponseType(statusCode: 204)]
+    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    public async Task<IActionResult> ReleaseLock([FromRoute] Guid id)
+    {
+        var proposal = await _context.Proposals.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id);
+        if (proposal == null)
+        {
+            return NotFound(new { message = "Proposta não encontrada" });
+        }
+
+        if (User.GetUserId() is { } userId)
+        {
+            await _locks.ReleaseAsync(proposal, userId);
+        }
+
+        return NoContent();
     }
 
     [HttpPost("{id}/share-link")]
@@ -313,6 +390,7 @@ public class ProposalsController : ControllerBase
             return NotFound(new { message = "Proposta não encontrada" });
         }
 
+        await _locks.EnsureNotLockedByOtherAsync(proposal.Code, User.GetUserId());
         proposal.UpdateStage(req.Stage, User.GetUserId(), User.GetUserName());
 
         await _context.SaveChangesAsync();
@@ -332,6 +410,8 @@ public class ProposalsController : ControllerBase
             return NotFound(new { message = "Proposta não encontrada" });
         }
 
+        await _locks.EnsureNotLockedByOtherAsync(proposal.Code, User.GetUserId());
+
         var revisions = await _context.Proposals
             .Include(p => p.Items).ThenInclude(i => i.Services)
             .Include(p => p.ProposalServices)
@@ -342,6 +422,7 @@ public class ProposalsController : ControllerBase
 
         _context.Proposals.RemoveRange(revisions);
         await _context.SaveChangesAsync();
+        await _locks.RemoveAsync(proposal.Code);
         await _notifier.NotifyAsync(proposal, ProposalChangeAction.Deleted);
         return NoContent();
     }
@@ -359,6 +440,7 @@ public class ProposalsController : ControllerBase
             return BadRequest(new { message = "A proposta não pertence a este cliente." });
         }
 
+        await _locks.EnsureNotLockedByOtherAsync(proposal.Code, User.GetUserId());
         proposal.UpdateStatus(status, User.GetUserId(), User.GetUserName());
 
         await _context.SaveChangesAsync();
@@ -455,7 +537,17 @@ public class ProposalsController : ControllerBase
     private async Task<ProposalDto> LoadDtoAsync(Guid id)
     {
         var proposal = await WithDetails(_context.Proposals).AsNoTracking().FirstAsync(p => p.Id == id);
-        return ToDto(proposal);
+        return await WithLockAsync(ToDto(proposal), proposal);
+    }
+
+    private async Task<ProposalDto> WithLockAsync(ProposalDto dto, ProposalModel proposal)
+    {
+        if (proposal.IsCurrentRevision && await _locks.GetActiveAsync(proposal.Code) is { } editLock)
+        {
+            dto.EditLock = _locks.ToDto(editLock, User.GetUserId());
+        }
+
+        return dto;
     }
 
     private async Task<CompanyModel> LoadCompanyAsync(Guid clientId)

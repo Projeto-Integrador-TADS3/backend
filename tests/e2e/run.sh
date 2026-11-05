@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Uso:  ./tests/e2e/run.sh            (todas as baterias)
-#       ./tests/e2e/run.sh seguranca  (só uma: legado | paineis | seguranca)
+#       ./tests/e2e/run.sh seguranca  (só uma: legado | paineis | seguranca | trava)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -10,8 +10,9 @@ DB=easy-e2e-mysql
 API=easy-e2e-api
 PORT="${E2E_PORT:-5099}"
 SDK=mcr.microsoft.com/dotnet/sdk:8.0
+LOCK_LEASE=5
 CONN="Server=$DB;Port=3306;Database=easy_e2e;User=root;Password=root;CharSet=utf8mb4;"
-export E2E_API="http://localhost:$PORT" E2E_DB_CONTAINER="$DB"
+export E2E_API="http://localhost:$PORT" E2E_DB_CONTAINER="$DB" E2E_LOCK_LEASE="$LOCK_LEASE"
 ONLY="${1:-}"
 
 cleanup() { docker rm -f "$API" "$DB" >/dev/null 2>&1 || true; docker network rm "$NET" >/dev/null 2>&1 || true; }
@@ -35,7 +36,7 @@ start_api() {
     docker run -d --name "$API" --network "$NET" -p "$PORT:5000" -v "$BACKEND":/src -w /src \
       -v easy-e2e-nuget:/root/.nuget/packages -e ASPNETCORE_ENVIRONMENT=Development -e ASPNETCORE_URLS=http://+:5000 \
       -e "ConnectionStrings__DefaultConnection=$CONN" -e AWS_ACCESS_KEY_ID=x -e AWS_SECRET_ACCESS_KEY=x \
-      -e Aws__BucketName=e2e "$SDK" dotnet run --no-launch-profile >/dev/null
+      -e Aws__BucketName=e2e -e ProposalLocks__LeaseSeconds="$LOCK_LEASE" "$SDK" dotnet run --no-launch-profile >/dev/null
   fi
   for _ in $(seq 1 120); do curl -sf "$E2E_API/api/health/check" >/dev/null && return; sleep 3; done
   echo "API não subiu"; docker logs --tail 50 "$API"; exit 1
@@ -68,6 +69,13 @@ run_paineis() {
   python3 -I "$HERE/test_paineis.py"
 }
 
+run_trava() {
+  echo "== Trava de edição"
+  reset_db; start_api
+  python3 -I "$HERE/bootstrap_users.py" >/dev/null
+  python3 -I "$HERE/test_trava.py"
+}
+
 run_seguranca() {
   echo "== Segurança"
   reset_db; start_api
@@ -78,7 +86,8 @@ case "$ONLY" in
   legado) run_legacy ;;
   paineis) run_paineis ;;
   seguranca) run_seguranca ;;
-  "") run_legacy; run_paineis; run_seguranca ;;
-  *) echo "Bateria desconhecida: $ONLY (use legado | paineis | seguranca)"; exit 2 ;;
+  trava) run_trava ;;
+  "") run_legacy; run_paineis; run_seguranca; run_trava ;;
+  *) echo "Bateria desconhecida: $ONLY (use legado | paineis | seguranca | trava)"; exit 2 ;;
 esac
 echo "Todas as baterias passaram."

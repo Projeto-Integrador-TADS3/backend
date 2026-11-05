@@ -120,6 +120,7 @@ call("GET", "/api/public/proposals/nao-e-um-token", expect=404)
 print("OK   link: token adulterado ou inválido = 404")
 
 # revisão invalida o link antigo
+call("POST", f"/api/proposals/{p['id']}/lock", {}, token=COM, expect=200)
 _, rev = call("POST", f"/api/proposals/{p['id']}/revisions", {"revisionReason": "qtd", "items": [dict(item, equipmentQuantity=5)]}, token=COM, expect=201)
 _, old = call("GET", f"/api/public/proposals/{tok}", expect=200)
 check(not old["isCurrentRevision"] and not old["canDecide"], "link: revisão substituída não aceita resposta")

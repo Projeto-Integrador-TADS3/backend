@@ -18,12 +18,14 @@ public class PublicProposalsController : ControllerBase
     private readonly AppDbContext _context;
     private readonly ProposalShareLinks _links;
     private readonly ProposalNotifier _notifier;
+    private readonly ProposalEditLocks _locks;
 
-    public PublicProposalsController(AppDbContext context, ProposalShareLinks links, ProposalNotifier notifier)
+    public PublicProposalsController(AppDbContext context, ProposalShareLinks links, ProposalNotifier notifier, ProposalEditLocks locks)
     {
         _context = context;
         _links = links;
         _notifier = notifier;
+        _locks = locks;
     }
 
     [HttpGet("{token}")]
@@ -39,6 +41,7 @@ public class PublicProposalsController : ControllerBase
     [ProducesResponseType(statusCode: 200, type: typeof(PublicProposalDto))]
     [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
     [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 409, type: typeof(ProblemDetails))]
     public Task<ActionResult<PublicProposalDto>> Approve([FromRoute] string token, [FromBody] PublicDecisionRequest? req) =>
         DecideAsync(token, req, ProposalStatus.Aprovada);
 
@@ -46,6 +49,7 @@ public class PublicProposalsController : ControllerBase
     [ProducesResponseType(statusCode: 200, type: typeof(PublicProposalDto))]
     [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
     [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 409, type: typeof(ProblemDetails))]
     public Task<ActionResult<PublicProposalDto>> Reject([FromRoute] string token, [FromBody] PublicDecisionRequest? req) =>
         DecideAsync(token, req, ProposalStatus.Reprovada);
 
@@ -65,6 +69,11 @@ public class PublicProposalsController : ControllerBase
         if (proposal.Status != ProposalStatus.Emitida)
         {
             return BadRequest(new { message = "Esta proposta já foi respondida." });
+        }
+
+        if (await _locks.GetActiveAsync(proposal.Code) != null)
+        {
+            return Conflict(new { message = "Nossa equipe está atualizando esta proposta neste momento. Tente novamente em alguns minutos." });
         }
 
         var who = string.IsNullOrWhiteSpace(req?.DecidedBy)
