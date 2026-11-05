@@ -34,7 +34,6 @@ public class ProposalListItemDto
     public decimal TechnicianHours { get; set; }
     public int MaxDeadlineDays { get; set; }
     public DateTime? ExpectedDeliveryAt { get; set; }
-    /// <summary>Dias desde a emissão (abertas) ou até a aprovação/reprovação.</summary>
     public int AgeDays { get; set; }
     [Money]
     public decimal? TotalPrice { get; set; }
@@ -63,6 +62,5 @@ public class ProposalListResponseDto
     public int PageSize { get; set; }
     public int TotalCount { get; set; }
     public int TotalPages { get; set; }
-    /// <summary>Totais de TODAS as linhas que passam no filtro (não só da página).</summary>
     public ProposalListTotalsDto Totals { get; set; } = new();
 }

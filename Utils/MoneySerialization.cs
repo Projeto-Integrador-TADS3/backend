@@ -5,22 +5,15 @@ using System.Security.Claims;
 using System.Text.Json.Serialization.Metadata;
 using System.Text.RegularExpressions;
 
-/// <summary>Campo de valor monetário: só é serializado para quem pode ver preço (Comercial/Admin).</summary>
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class MoneyAttribute : Attribute;
 
-/// <summary>Campo com nome "de dinheiro" que não é dinheiro (ex.: taxa de conversão em %).</summary>
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class NotMoneyAttribute : Attribute;
 
-/// <summary>DTO de visão do cliente (link público): mostra os valores da própria proposta.</summary>
 [AttributeUsage(AttributeTargets.Class)]
 public sealed class ClientFacingAttribute : Attribute;
 
-/// <summary>
-/// Ponto ÚNICO que esconde valores no JSON. Qualquer propriedade com [Money] some da resposta
-/// quando o usuário não pode ver preço — mesmo que o controller esqueça de redigir o campo.
-/// </summary>
 public static class MoneySerialization
 {
     private static readonly Regex MoneyLikeName = new(
@@ -41,10 +34,6 @@ public static class MoneySerialization
         }
     };
 
-    /// <summary>
-    /// Trava de desenvolvimento: falha na subida se algum DTO de saída tiver campo decimal com
-    /// nome de dinheiro sem classificação explícita ([Money] ou [NotMoney]).
-    /// </summary>
     public static void AssertDtosClassified(Assembly assembly)
     {
         var unclassified = assembly.GetTypes()

@@ -5,10 +5,6 @@ using Data;
 using Microsoft.EntityFrameworkCore;
 using Models;
 
-/// <summary>
-/// Cadastros que já existiam antes do versionamento não têm nenhuma foto no histórico.
-/// Na subida da API, grava a foto da versão atual de cada um que ainda não tem.
-/// </summary>
 public static class VersionBackfill
 {
     private const string SystemUser = "Sistema (versão inicial)";

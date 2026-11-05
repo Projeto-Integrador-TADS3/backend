@@ -10,10 +10,6 @@ using Models.Enums;
 using Queries;
 using Utils;
 
-/// <summary>
-/// Painéis dedicados por perfil. Cada endpoint só existe para os perfis que podem vê-lo:
-/// o painel de engenharia não calcula nem devolve nenhum valor monetário.
-/// </summary>
 [ApiController]
 [Route("api/dashboard")]
 [Produces("application/json")]
@@ -28,7 +24,6 @@ public class RoleDashboardsController : ControllerBase
         _context = context;
     }
 
-    /// <summary>Painel comercial: funil, conversão, valores, clientes e follow-ups. Datas = emissão.</summary>
     [HttpGet("commercial")]
     [Authorize(Roles = "Comercial,Admin")]
     [ProducesResponseType(statusCode: 200, type: typeof(CommercialDashboardDto))]
@@ -121,7 +116,6 @@ public class RoleDashboardsController : ControllerBase
             .Take(10)
             .ToList();
 
-        // Follow-up olha todas as emitidas em aberto (o período não esconde pendências).
         var today = BrazilTime.Today;
         var open = await undated.Where(p => p.Status == ProposalStatus.Emitida)
             .OrderBy(p => p.CreatedAt)
@@ -164,10 +158,6 @@ public class RoleDashboardsController : ControllerBase
         return Ok(dto);
     }
 
-    /// <summary>
-    /// Painel de engenharia: fila de execução, prazos, horas e demanda técnica. Sem valores.
-    /// Datas = aprovação. A fila e os indicadores "em aberto" ignoram o período.
-    /// </summary>
     [HttpGet("engineering")]
     [Authorize(Roles = "Engenheiro,Admin")]
     [ProducesResponseType(statusCode: 200, type: typeof(EngineeringDashboardDto))]
@@ -176,7 +166,7 @@ public class RoleDashboardsController : ControllerBase
     {
         if (filter.Validate() is { } error) return BadRequest(new { message = error });
         filter.IncludeSuperseded = false;
-        filter.Status = null; // o painel define seus próprios recortes de status
+        filter.Status = null;
 
         var (start, end) = filter.ResolveRangeUtc();
         var undated = _context.Proposals.AsNoTracking().ApplyFilters(filter, applyDates: false);
@@ -262,7 +252,6 @@ public class RoleDashboardsController : ControllerBase
             })
             .ToList();
 
-        // Demanda técnica atual: itens das propostas em execução.
         var openIds = openQuery.Select(p => p.Id);
         var items = await _context.ProposalItems.AsNoTracking()
             .Where(i => openIds.Contains(i.ProposalId))
@@ -320,7 +309,6 @@ public class RoleDashboardsController : ControllerBase
         var approved = rows.Where(r => r.Status == ProposalStatus.Aprovada).ToList();
         var rejected = rows.Where(r => r.Status == ProposalStatus.Reprovada).ToList();
         var issued = rows.Where(r => r.Status == ProposalStatus.Emitida).ToList();
-        // Aprovadas e reprovadas: da emissão até a decisão.
         var decisionDays = rows
             .Where(r => r.DecidedAt.HasValue)
             .Select(r => (decimal)(r.DecidedAt!.Value - r.CreatedAt).TotalDays)
@@ -350,14 +338,12 @@ public class RoleDashboardsController : ControllerBase
     private static string Display(ProposalRow r) =>
         string.IsNullOrWhiteSpace(r.ClientTradeName) ? r.ClientName : r.ClientTradeName;
 
-    /// <summary>Início do mês N meses antes do mês de referência (fim do período, ou hoje).</summary>
     private static DateTime MonthsAgoUtc(int months, DateTime? endUtc = null)
     {
         var reference = endUtc.HasValue ? BrazilTime.ToLocal(endUtc.Value).AddDays(-1) : BrazilTime.Today;
         return BrazilTime.StartOfLocalDayUtc(new DateTime(reference.Year, reference.Month, 1).AddMonths(-months));
     }
 
-    /// <summary>Meses do período (ou os 12 últimos), sem buracos.</summary>
     private static List<(string Key, string Label)> BuildMonths(DateTime? startUtc, DateTime? endUtc, IEnumerable<DateTime> dates)
     {
         var today = BrazilTime.Today;
@@ -387,5 +373,4 @@ public class RoleDashboardsController : ControllerBase
         };
         return new DashboardPeriodDto { From = from, To = to, Label = label };
     }
-
 }

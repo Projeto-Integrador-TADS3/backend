@@ -2,7 +2,6 @@ namespace Models;
 
 using Models.Enums;
 
-/// <summary>Cópia congelada dos dados do cliente e do contato no momento da proposta.</summary>
 public record ProposalClientSnapshot(
     string Name,
     string TradeName,
@@ -55,22 +54,17 @@ public class ProposalModel : BaseModel
     public decimal TotalPrice { get; private set; }
     public string Code { get; private set; } = string.Empty;
     public DateTime? ApprovedAt { get; private set; }
-    /// <summary>Quando foi aprovada ou reprovada (null enquanto emitida).</summary>
     public DateTime? DecidedAt { get; private set; }
-    /// <summary>Maior prazo (dias corridos) entre os serviços, congelado na criação.</summary>
     public int MaxDeadlineDays { get; private set; }
-    /// <summary>Aprovação + maior prazo. Null enquanto não aprovada.</summary>
     public DateTime? ExpectedDeliveryAt { get; private set; }
     public string Notes { get; private set; } = string.Empty;
 
-    // Revisões: cada revisão é uma linha própria, com o mesmo Code.
     public int Revision { get; private set; }
     public Guid? PreviousRevisionId { get; private set; }
     public Guid? SupersededByProposalId { get; private set; }
     public DateTime? SupersededAt { get; private set; }
     public string RevisionReason { get; private set; } = string.Empty;
 
-    // Snapshot do cliente.
     public string ClientName { get; private set; } = string.Empty;
     public string ClientTradeName { get; private set; } = string.Empty;
     public string ClientCnpj { get; private set; } = string.Empty;
@@ -99,7 +93,6 @@ public class ProposalModel : BaseModel
 
     public string DisplayCode => FormatDisplayCode(Code, Revision);
 
-    /// <summary>Código exibido ao usuário, ex.: "v2026-0007-serv-crv Rev.01".</summary>
     public static string FormatDisplayCode(string code, int revision) => $"{code} {FormatRevision(revision)}";
 
     public static string FormatRevision(int revision) => $"Rev.{revision:00}";

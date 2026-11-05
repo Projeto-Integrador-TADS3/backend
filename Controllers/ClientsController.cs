@@ -49,7 +49,6 @@ public class ClientsController : ControllerBase
             : Ok(ToDto(company));
     }
 
-    /// <summary>Visão completa do cliente: cadastro, contatos, indicadores e propostas (revisão atual).</summary>
     [HttpGet("{id}/overview")]
     [Authorize]
     [ProducesResponseType(statusCode: 200, type: typeof(ClientOverviewDto))]

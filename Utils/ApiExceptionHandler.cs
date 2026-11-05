@@ -4,11 +4,6 @@ using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.EntityFrameworkCore;
 using MySqlConnector;
 
-/// <summary>
-/// Rede de segurança para exceções que escapam dos controllers: regra de negócio vira 400,
-/// conflito de gravação simultânea vira 409 e o resto vira 500 sem expor detalhes internos.
-/// Resposta sempre no formato { message } que o front já lê.
-/// </summary>
 public sealed class ApiExceptionHandler : IExceptionHandler
 {
     private const int MySqlDuplicateKey = 1062;
@@ -44,5 +39,4 @@ public sealed class ApiExceptionHandler : IExceptionHandler
         "Este registro foi alterado por outra pessoa ao mesmo tempo. Recarregue a página e tente novamente.";
 }
 
-/// <summary>Violação de regra de negócio (ex.: revisar proposta substituída). Vira 400.</summary>
 public sealed class DomainException(string message) : Exception(message);

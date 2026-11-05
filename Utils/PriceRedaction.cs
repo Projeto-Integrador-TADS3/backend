@@ -3,11 +3,6 @@ namespace Utils;
 using System.Security.Claims;
 using System.Text.Json.Nodes;
 
-/// <summary>
-/// Só Comercial e Admin veem valores. Engenheiro, usuário anônimo ou qualquer papel novo
-/// nunca recebem preço: os campos são anuláveis e marcados com JsonIgnore(WhenWritingNull),
-/// então a chave some do JSON. (Lista de permissão, não de bloqueio.)
-/// </summary>
 public static class PriceRedaction
 {
     public static bool CanSeePrices(ClaimsPrincipal user) =>
@@ -18,7 +13,6 @@ public static class PriceRedaction
 
     private static readonly string[] SensitiveKeyParts = ["price", "rate", "revenue", "total", "weight"];
 
-    /// <summary>Remove, em qualquer nível, chaves de valor de um snapshot JSON.</summary>
     public static JsonNode? RedactSnapshot(JsonNode? node, ClaimsPrincipal user)
     {
         if (node == null || CanSeePrices(user))

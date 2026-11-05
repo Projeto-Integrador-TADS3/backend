@@ -6,10 +6,6 @@ using Models;
 using Queries;
 using Utils;
 
-/// <summary>
-/// CSV da listagem de propostas para o Excel pt-BR: separador ";", datas dd/MM/yyyy,
-/// decimais com vírgula e UTF-8 com BOM. A coluna de valor só existe se includePrices.
-/// </summary>
 public static class ProposalCsvExporter
 {
     private static readonly CultureInfo PtBr = new("pt-BR");

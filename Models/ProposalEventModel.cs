@@ -2,7 +2,6 @@ namespace Models;
 
 using Models.Enums;
 
-/// <summary>Linha do tempo da proposta (criação, revisão, mudança de status/etapa).</summary>
 public class ProposalEventModel : BaseModel
 {
     public Guid ProposalId { get; private set; }

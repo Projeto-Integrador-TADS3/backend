@@ -3,11 +3,6 @@ namespace DTOs;
 using Models.Enums;
 using Utils;
 
-/// <summary>
-/// Visão do CLIENTE (link público). Mostra os valores da proposta dele, mas nunca a
-/// composição interna de custo (horas por cargo, valor-hora, preço financeiro/comercial,
-/// peso), nem a análise crítica e as horas internas.
-/// </summary>
 [ClientFacing]
 public class PublicProposalDto
 {
@@ -55,7 +50,6 @@ public class PublicProposalServiceDto
 
 public class PublicDecisionRequest
 {
-    /// <summary>Nome de quem decide do lado do cliente (vai para a linha do tempo).</summary>
     public string? DecidedBy { get; set; }
 }
 

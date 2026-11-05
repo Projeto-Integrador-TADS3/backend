@@ -34,7 +34,6 @@ public class ProposalNotifier
         }
         catch (Exception ex)
         {
-            // Tempo real é melhor esforço: a operação já foi salva.
             _logger.LogWarning(ex, "Falha ao notificar alteração da proposta {ProposalId}", proposal.Id);
         }
     }

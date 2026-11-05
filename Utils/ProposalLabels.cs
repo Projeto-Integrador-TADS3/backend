@@ -2,7 +2,6 @@ namespace Utils;
 
 using Models.Enums;
 
-/// <summary>Rótulos em português usados em painéis, CSV e linha do tempo.</summary>
 public static class ProposalLabels
 {
     public static string Status(ProposalStatus status) => status switch

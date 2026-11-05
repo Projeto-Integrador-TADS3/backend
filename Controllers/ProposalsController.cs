@@ -27,7 +27,6 @@ public class ProposalsController : ControllerBase
         _notifier = notifier;
     }
 
-    /// <summary>Lista propostas. Por padrão, só a revisão atual de cada uma.</summary>
     [HttpGet]
     [ProducesResponseType(statusCode: 200, type: typeof(IEnumerable<ProposalDto>))]
     public async Task<ActionResult<IEnumerable<ProposalDto>>> GetAll(
@@ -49,10 +48,6 @@ public class ProposalsController : ControllerBase
         return Ok(proposals.Select(ToDto));
     }
 
-    /// <summary>
-    /// Listagem gerencial: filtros (cliente, responsável, status, etapa, período, mês, busca),
-    /// ordenação, paginação e totais do filtro inteiro. Valores omitidos para Engenheiro.
-    /// </summary>
     [HttpGet("list")]
     [Authorize]
     [ProducesResponseType(statusCode: 200, type: typeof(ProposalListResponseDto))]
@@ -107,7 +102,6 @@ public class ProposalsController : ControllerBase
         });
     }
 
-    /// <summary>Exporta a listagem filtrada em CSV (Excel pt-BR: separador ";" e UTF-8 com BOM).</summary>
     [HttpGet("export")]
     [Authorize]
     [Produces("text/csv")]
@@ -140,7 +134,6 @@ public class ProposalsController : ControllerBase
         return Ok(ToDto(proposal));
     }
 
-    /// <summary>Todas as revisões da proposta (Rev. 0 primeiro).</summary>
     [HttpGet("{id}/revisions")]
     [ProducesResponseType(statusCode: 200, type: typeof(IEnumerable<ProposalRevisionSummaryDto>))]
     [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
@@ -192,7 +185,6 @@ public class ProposalsController : ControllerBase
             return BadRequest(new { message = "ID do usuário não informado ou inválido no token" });
         }
 
-        // Erros de regra (ArgumentException/DomainException) viram 400 no ApiExceptionHandler.
         var company = await LoadCompanyAsync(clientId);
         var contact = ResolveContact(company, req.ContactId);
         var catalog = await LoadCatalogAsync(req.Items);
@@ -213,10 +205,6 @@ public class ProposalsController : ControllerBase
         });
     }
 
-    /// <summary>
-    /// Cria uma nova revisão a partir da revisão atual. A revisão anterior fica congelada
-    /// e marcada como substituída.
-    /// </summary>
     [HttpPost("{id}/revisions")]
     [Authorize(Roles = "Comercial,Admin")]
     [ProducesResponseType(statusCode: 201, type: typeof(ProposalDto))]
@@ -250,8 +238,7 @@ public class ProposalsController : ControllerBase
         var contact = ResolveContact(company, req.ContactId ?? current.ContactId);
         var catalog = await LoadCatalogAsync(req.Items);
 
-        // Duas revisões simultâneas da mesma proposta batem no índice único (Code, Revision):
-        // a segunda vira 409 no ApiExceptionHandler.
+        // Revisões simultâneas colidem no índice único (Code, Revision) e viram 409.
         return await SaveNewProposalAsync(ProposalChangeAction.Revised, () =>
         {
             var created = new ProposalModel(
@@ -277,7 +264,6 @@ public class ProposalsController : ControllerBase
         });
     }
 
-    /// <summary>Gera o link público (assinado, 30 dias) para o cliente ver e responder a proposta.</summary>
     [HttpPost("{id}/share-link")]
     [Authorize(Roles = "Comercial,Admin")]
     [ProducesResponseType(statusCode: 200, type: typeof(ProposalShareLinkDto))]
@@ -300,7 +286,6 @@ public class ProposalsController : ControllerBase
         return Ok(new ProposalShareLinkDto { Token = token, ExpiresAt = expiresAt });
     }
 
-    /// <summary>Aprovação registrada pela equipe (o cliente usa o link público).</summary>
     [HttpPost("{id}/approve")]
     [Authorize(Roles = "Comercial,Admin")]
     [ProducesResponseType(statusCode: 200, type: typeof(ProposalDto))]
@@ -328,7 +313,6 @@ public class ProposalsController : ControllerBase
             return NotFound(new { message = "Proposta não encontrada" });
         }
 
-        // Etapa inválida ou revisão substituída viram 400 no ApiExceptionHandler.
         proposal.UpdateStage(req.Stage, User.GetUserId(), User.GetUserName());
 
         await _context.SaveChangesAsync();
@@ -336,7 +320,6 @@ public class ProposalsController : ControllerBase
         return Ok(await LoadDtoAsync(proposal.Id));
     }
 
-    /// <summary>Exclui a proposta com todas as suas revisões.</summary>
     [HttpDelete("{id}")]
     [Authorize(Roles = "Comercial,Admin")]
     [ProducesResponseType(statusCode: 204)]
@@ -371,13 +354,11 @@ public class ProposalsController : ControllerBase
             return NotFound(new { message = "Proposta não encontrada" });
         }
 
-        // clientId no corpo é opcional (compatibilidade); se vier, precisa bater.
         if (req != null && req.ClientId != Guid.Empty && req.ClientId != proposal.CompanyId)
         {
             return BadRequest(new { message = "A proposta não pertence a este cliente." });
         }
 
-        // Revisão substituída vira 400 no ApiExceptionHandler.
         proposal.UpdateStatus(status, User.GetUserId(), User.GetUserName());
 
         await _context.SaveChangesAsync();
@@ -445,10 +426,6 @@ public class ProposalsController : ControllerBase
         };
     }
 
-    /// <summary>
-    /// Monta a proposta dentro de uma transação (com a execution strategy exigida pelo
-    /// EnableRetryOnFailure), salva, notifica em tempo real e devolve 201 com o DTO.
-    /// </summary>
     private async Task<ActionResult<ProposalDto>> SaveNewProposalAsync(
         ProposalChangeAction action,
         Func<Task<ProposalModel>> build)
@@ -505,7 +482,6 @@ public class ProposalsController : ControllerBase
         Dictionary<Guid, EquipmentModel> Equipments,
         Dictionary<Guid, ServiceModel> Services);
 
-    /// <summary>Carrega (sem rastreamento) tudo o que será congelado nos itens.</summary>
     private async Task<Catalog> LoadCatalogAsync(List<ProposalItemRequest>? items)
     {
         if (items == null || items.Count == 0)
@@ -574,10 +550,7 @@ public class ProposalsController : ControllerBase
         }
     }
 
-    /// <summary>
-    /// Responsável pela proposta: o próprio usuário logado. Só um Admin pode emitir em
-    /// nome de outra pessoa (senão o painel de desempenho da equipe seria manipulável).
-    /// </summary>
+    // Só um Admin pode emitir em nome de outro responsável.
     private Guid ResolveUserId(Guid? requestedUserId)
     {
         if (User.IsInRole("Admin") && requestedUserId.HasValue && requestedUserId.Value != Guid.Empty)

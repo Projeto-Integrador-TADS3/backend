@@ -186,7 +186,6 @@ public class EquipmentController : ControllerBase
         return NoContent();
     }
 
-    /// <summary>Equipamento com fotos, tecnologias e fabricante (o que o DTO precisa).</summary>
     private static IQueryable<EquipmentModel> WithDetails(IQueryable<EquipmentModel> query) =>
         query
             .Include(e => e.Photos)

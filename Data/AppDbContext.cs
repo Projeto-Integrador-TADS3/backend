@@ -39,10 +39,7 @@ public class AppDbContext : DbContext
     public DbSet<ProposalEventModel> ProposalEvents => Set<ProposalEventModel>();
     public DbSet<EntityVersionModel> EntityVersions => Set<EntityVersionModel>();
 
-    /// <summary>
-    /// Todas as datas são gravadas em UTC. O MySQL devolve DateTime sem "Kind"; marcamos como
-    /// UTC na leitura para o JSON sair com "Z" e o navegador converter para o horário local.
-    /// </summary>
+    // O MySQL devolve DateTime sem Kind; marcar como UTC faz o JSON sair com "Z".
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
@@ -64,7 +61,6 @@ public class AppDbContext : DbContext
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
     }
 
-    /// <summary>Nome público usado no histórico de versões (ex.: CompanyModel → "Client").</summary>
     public static string VersionEntityName(Type type) => type.Name switch
     {
         nameof(CompanyModel) => "Client",
@@ -95,10 +91,6 @@ public class AppDbContext : DbContext
         return user == null ? (null, "Sistema") : (Utils.ClaimsPrincipalExtensions.GetUserId(user), Utils.ClaimsPrincipalExtensions.GetUserName(user));
     }
 
-    /// <summary>
-    /// Para cada cadastro versionado criado ou alterado, sobe o número de versão
-    /// e grava uma foto completa do estado novo.
-    /// </summary>
     private List<EntityVersionModel> BuildVersionEntries()
     {
         var entries = ChangeTracker.Entries<IVersionedEntity>()

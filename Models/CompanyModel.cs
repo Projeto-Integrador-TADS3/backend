@@ -1,6 +1,5 @@
 namespace Models;
 
-/// <summary>Dados cadastrais do cliente (tudo opcional, exceto razão social e CNPJ).</summary>
 public record CompanyDetails(
     string Name,
     string Cnpj,
@@ -66,7 +65,6 @@ public class CompanyModel : BaseModel, IVersionedEntity
         Touch();
     }
 
-    /// <summary>Endereço montado a partir dos campos estruturados (ou o endereço livre legado).</summary>
     public string FullAddress
     {
         get
@@ -85,10 +83,8 @@ public class CompanyModel : BaseModel, IVersionedEntity
 
     public ContactModel? PrimaryContact => Contacts.OrderBy(x => x.CreatedAt).FirstOrDefault();
 
-    /// <summary>E-mail da empresa; se vazio, o do contato principal.</summary>
     public string EffectiveEmail => string.IsNullOrWhiteSpace(Email) ? PrimaryContact?.Email ?? string.Empty : Email;
 
-    /// <summary>Telefone da empresa; se vazio, o do contato principal.</summary>
     public string EffectivePhone => string.IsNullOrWhiteSpace(Phone) ? PrimaryContact?.Phone ?? string.Empty : Phone;
 
     public ContactModel AddContact(string name, string email, string phone, string? role = null)

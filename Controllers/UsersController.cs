@@ -28,7 +28,6 @@ public class UsersController : ControllerBase
     [ProducesResponseType(statusCode: 200, type: typeof(IEnumerable<UserAuthDto>))]
     public async Task<ActionResult<IEnumerable<UserAuthDto>>> GetAll()
     {
-        // A lista alimenta filtros (ex.: responsável); CPF é dado pessoal e só o Admin vê.
         var isAdmin = User.IsInRole("Admin");
         var users = await _context.Users
             .AsNoTracking()

@@ -5,7 +5,6 @@ using Models;
 
 public static class ProposalFilters
 {
-    /// <summary>Aplica os filtros comuns. Datas filtram por CreatedAt (emissão).</summary>
     public static IQueryable<ProposalModel> ApplyFilters(this IQueryable<ProposalModel> query, ProposalFilterQuery filter, bool applyDates = true)
     {
         if (!filter.IncludeSuperseded)
@@ -68,7 +67,6 @@ public static class ProposalFilters
         return query;
     }
 
-    /// <summary>Projeção leve usada pela listagem, exportação e dashboards (preço ainda sem redação).</summary>
     public static IQueryable<ProposalRow> SelectRows(this IQueryable<ProposalModel> query) =>
         query.Select(p => new ProposalRow
         {
@@ -102,7 +100,6 @@ public static class ProposalFilters
         });
 }
 
-/// <summary>Linha interna (com preço). Nunca é serializada diretamente.</summary>
 public class ProposalRow
 {
     public Guid Id { get; set; }
@@ -134,7 +131,6 @@ public class ProposalRow
     public decimal TotalPrice { get; set; }
 
     public string DisplayCode => Models.ProposalModel.FormatDisplayCode(Code, Revision);
-
 
     public bool IsOpenExecution => Status == Models.Enums.ProposalStatus.Aprovada && Stage != Models.Enums.ProposalStage.Concluida;
 }

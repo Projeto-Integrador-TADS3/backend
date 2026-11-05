@@ -39,7 +39,6 @@ public class ContactsController : ControllerBase
     [Authorize(Roles = "Comercial,Admin")]
     public async Task<ActionResult<ContactDto>> Create(Guid clientId, [FromBody] ContactRequest request)
     {
-        // Contatos carregados: a foto da nova versão do cliente precisa de todos eles.
         var company = await _context.Companies.Include(x => x.Contacts).FirstOrDefaultAsync(x => x.Id == clientId);
         if (company == null)
         {
@@ -75,7 +74,7 @@ public class ContactsController : ControllerBase
         try
         {
             contact.UpdateDetails(request.Name, request.Email, request.Phone, request.Role);
-            company.Touch(); // mudança no contato = nova versão do cliente
+            company.Touch();
             await _context.SaveChangesAsync();
             return Ok(ClientsController.ToDto(contact));
         }
@@ -103,7 +102,7 @@ public class ContactsController : ControllerBase
 
         company.Contacts.Remove(contact);
         _context.Contacts.Remove(contact);
-        company.Touch(); // mudança no contato = nova versão do cliente
+        company.Touch();
         await _context.SaveChangesAsync();
         return NoContent();
     }

@@ -1,10 +1,5 @@
 namespace Models;
 
-/// <summary>
-/// Item da proposta: um equipamento com UMA tecnologia, quantidades e serviços.
-/// O mesmo equipamento pode aparecer em outro item com outra tecnologia.
-/// Todos os dados do cadastro são copiados (congelados) na criação.
-/// </summary>
 public class ProposalItemModel : BaseModel
 {
     public Guid ProposalId { get; private set; }
@@ -42,8 +37,6 @@ public class ProposalItemModel : BaseModel
     {
     }
 
-    /// <param name="equipment">Equipamento com Manufacturer, CriticalAnalysis e Technologies carregados.</param>
-    /// <param name="services">Serviços do equipamento com RoleHours carregados.</param>
     public static ProposalItemModel FromCatalog(
         Guid proposalId,
         int order,
@@ -96,7 +89,6 @@ public class ProposalItemModel : BaseModel
             ManufacturerId = equipment.ManufacturerId,
             ManufacturerName = equipment.Manufacturer?.Name ?? string.Empty,
             Requirement = equipment.Requirement ?? string.Empty,
-            // Equipamentos antigos podem ter Scope nulo no banco.
             Scope = equipment.Scope ?? string.Empty,
             TechnologyId = technology.Id,
             TechnologyName = technology.Name,
@@ -116,7 +108,6 @@ public class ProposalItemModel : BaseModel
             item.Services.Add(ProposalServiceModel.FromService(proposalId, item.Id, service, equipmentQuantity));
         }
 
-        // Subtotal = soma dos preços dos serviços × quantidade de equipamentos.
         item.Subtotal = item.Services.Sum(s => s.LineTotal);
         return item;
     }

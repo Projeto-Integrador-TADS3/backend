@@ -9,10 +9,6 @@ using Models;
 using Models.Enums;
 using Services;
 
-/// <summary>
-/// Acesso do cliente à proposta via link assinado (sem login). O token identifica uma
-/// revisão específica; se ela for substituída, o cliente vê o aviso e não pode decidir.
-/// </summary>
 [ApiController]
 [Route("api/public/proposals")]
 [Produces("application/json")]

@@ -160,7 +160,6 @@ public class ServicesController : ControllerBase
                 }
                 else
                 {
-                    // Sem campos de preço no corpo: mantém os valores atuais.
                     entity.UpdateOperationalDetails(req.Description, deadlineDays);
                     entity.UpdateType(req.Type);
                 }

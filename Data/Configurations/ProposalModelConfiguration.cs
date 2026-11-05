@@ -28,7 +28,6 @@ public class ProposalModelConfiguration : IEntityTypeConfiguration<ProposalModel
         builder.Property(x => x.MaxDeadlineDays).IsRequired();
         builder.Property(x => x.ExpectedDeliveryAt).IsRequired(false);
 
-        // Índices dos filtros/painéis: revisão atual por emissão, aprovadas por data, etapa e prazo.
         builder.HasIndex(x => new { x.SupersededByProposalId, x.CreatedAt });
         builder.HasIndex(x => new { x.Status, x.ApprovedAt });
         builder.HasIndex(x => x.Stage);

@@ -3,10 +3,6 @@ namespace Models;
 using System.Text.Json;
 using Models.Enums;
 
-/// <summary>
-/// Serviço dentro de um item da proposta. Guarda uma cópia congelada do serviço
-/// (descrição, prazo, tipo, horas por cargo e preços) no momento da criação.
-/// </summary>
 public class ProposalServiceModel : BaseModel
 {
     public Guid ProposalId { get; private set; }
@@ -20,7 +16,6 @@ public class ProposalServiceModel : BaseModel
     public ServiceType Type { get; private set; }
     public int DeadlineDays { get; private set; }
 
-    /// <summary>Preço unitário do serviço no momento da proposta.</summary>
     public decimal PriceAtTime { get; private set; }
     public decimal BasePriceAtTime { get; private set; }
     public decimal FinancialPriceAtTime { get; private set; }

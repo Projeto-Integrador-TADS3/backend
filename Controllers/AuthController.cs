@@ -169,7 +169,6 @@ public class AuthController : ControllerBase
             return BadRequest(new { message = "Papel inválido. Use Admin, Comercial ou Engenheiro" });
         }
 
-        // Só Admin cadastra usuários. Exceção: banco sem nenhum usuário (cria o Admin inicial).
         var hasUsers = await _context.Users.AnyAsync();
         if (hasUsers && !User.IsInRole("Admin"))
         {

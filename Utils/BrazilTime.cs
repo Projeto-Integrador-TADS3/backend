@@ -1,8 +1,5 @@
 namespace Utils;
 
-/// <summary>
-/// Datas do banco são UTC; filtros e agrupamentos por dia/mês usam o horário de Brasília.
-/// </summary>
 public static class BrazilTime
 {
     private static readonly TimeZoneInfo Zone = ResolveZone();
@@ -29,7 +26,6 @@ public static class BrazilTime
     public static DateTime ToLocal(DateTime utc) =>
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Zone);
 
-    /// <summary>Converte uma data local (00:00 em Brasília) para UTC.</summary>
     public static DateTime StartOfLocalDayUtc(DateTime localDate) =>
         TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(localDate.Date, DateTimeKind.Unspecified), Zone);
 

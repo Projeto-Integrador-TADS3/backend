@@ -16,7 +16,6 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
 
-// Valores monetários: um único ponto esconde todo campo [Money] de quem não pode ver preço.
 Utils.MoneySerialization.AssertDtosClassified(typeof(Program).Assembly);
 builder.Services.AddOptions<Microsoft.AspNetCore.Mvc.JsonOptions>()
     .Configure<IHttpContextAccessor>((options, accessor) =>
@@ -150,7 +149,6 @@ builder.Services.AddAuthentication(options =>
         };
     });
 
-// Toda rota exige login, salvo as marcadas com [AllowAnonymous] (login, refresh, health, link público).
 builder.Services.AddAuthorization(options =>
 {
     options.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
@@ -173,8 +171,6 @@ builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll", policy =>
     {
-        // A API usa JWT no header (sem cookies), então não precisa de credenciais CORS.
-        // Em produção, defina Cors:AllowedOrigins (ex.: "https://easy.exemplo.com.br;http://localhost:8080").
         var allowedOrigins = (builder.Configuration["Cors:AllowedOrigins"] ?? string.Empty)
             .Split(';', ',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (allowedOrigins.Length > 0)

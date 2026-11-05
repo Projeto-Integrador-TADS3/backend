@@ -8,7 +8,6 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Utils;
 
-/// <summary>Histórico de versões dos cadastros (fotos completas de cada versão).</summary>
 [ApiController]
 [Route("api/[controller]")]
 [Produces("application/json")]

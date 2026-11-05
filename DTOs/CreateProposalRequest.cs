@@ -11,12 +11,10 @@ public class ProposalItemRequest
 
 public class CreateProposalRequest
 {
-    /// <summary>Obrigatório na criação; na revisão, padrão é o cliente da revisão atual.</summary>
     public Guid? ClientId { get; set; }
     public Guid? UserId { get; set; }
     public Guid? ContactId { get; set; }
     public string? Notes { get; set; }
-    /// <summary>Usado apenas em POST /api/proposals/{id}/revisions.</summary>
     public string? RevisionReason { get; set; }
     public List<ProposalItemRequest> Items { get; set; } = new();
 }

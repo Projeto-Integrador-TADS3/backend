@@ -4,11 +4,6 @@ using System.Security.Cryptography;
 using System.Text;
 using Microsoft.AspNetCore.WebUtilities;
 
-/// <summary>
-/// Token assinado (HMAC-SHA256) que dá ao cliente acesso a UMA proposta, por tempo limitado,
-/// sem login. Formato: base64url(proposalId[16] + expiraEm[8] + assinatura[32]).
-/// A chave é derivada do segredo do JWT, então os links sobrevivem a reinícios/deploys.
-/// </summary>
 public class ProposalShareLinks
 {
     public static readonly TimeSpan DefaultLifetime = TimeSpan.FromDays(30);
@@ -19,7 +14,6 @@ public class ProposalShareLinks
     {
         var secret = configuration["JwtSettings:SecretKey"]
             ?? throw new InvalidOperationException("JwtSettings:SecretKey is not configured");
-        // Chave própria para este uso (não reaproveita a chave do JWT diretamente).
         _key = HMACSHA256.HashData(Encoding.UTF8.GetBytes(secret), Encoding.UTF8.GetBytes("easy.proposal-share-link.v1"));
     }
 
@@ -33,10 +27,8 @@ public class ProposalShareLinks
         return (WebEncoders.Base64UrlEncode([.. payload, .. signature]), expiresAt);
     }
 
-    /// <summary>Retorna o id da proposta, ou null se o token for inválido ou estiver expirado.</summary>
     public Guid? Validate(string? token) => Read(token)?.ProposalId;
 
-    /// <summary>Data de expiração (UTC) de um token válido.</summary>
     public DateTime? GetExpiration(string? token) => Read(token)?.ExpiresAt;
 
     private (Guid ProposalId, DateTime ExpiresAt)? Read(string? token)

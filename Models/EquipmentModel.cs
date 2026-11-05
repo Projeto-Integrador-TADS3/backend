@@ -45,11 +45,6 @@ public class EquipmentModel : BaseModel, IVersionedEntity
         Touch();
     }
 
-    /// <summary>
-    /// Sincroniza a lista de tecnologias: itens com Id existente são atualizados,
-    /// itens sem Id são criados e os ausentes são removidos.
-    /// Retorna as tecnologias removidas para o chamador excluir do contexto.
-    /// </summary>
     public IReadOnlyList<EquipmentTechnologyModel> SyncTechnologies(IEnumerable<(Guid? Id, string Name, string? Description)> technologies)
     {
         ArgumentNullException.ThrowIfNull(technologies);
