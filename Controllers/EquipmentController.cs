@@ -28,8 +28,7 @@ public class EquipmentController : ControllerBase
         [FromQuery] Guid? manufacturerId,
         [FromQuery] bool includeInactive = false)
     {
-        var query = _context.Equipments
-            .Include(e => e.Photos)
+        var query = WithDetails(_context.Equipments)
             .AsNoTracking();
 
         if (!includeInactive)
@@ -59,8 +58,7 @@ public class EquipmentController : ControllerBase
     [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
     public async Task<ActionResult<EquipmentDto>> GetById([FromRoute] Guid id)
     {
-        var eq = await _context.Equipments
-            .Include(e => e.Photos)
+        var eq = await WithDetails(_context.Equipments)
             .AsNoTracking()
             .FirstOrDefaultAsync(e => e.Id == id);
         if (eq == null) return NotFound(new { message = "Equipamento não encontrado" });
@@ -86,7 +84,8 @@ public class EquipmentController : ControllerBase
             var exists = _context.Equipments.Any(e => e.Name == req.Name && e.ManufacturerId == req.ManufacturerId && e.Model == req.Model);
             if (exists) return BadRequest(new { message = "Equipamento já existe" });
 
-            var entity = new EquipmentModel(req.Name, req.ManufacturerId, req.Model, req.Technology, req.Requirement, req.Scope, req.CriticalAnalysisId, req.IsActive);
+            var entity = new EquipmentModel(req.Name, req.ManufacturerId, req.Model, req.Requirement, req.Scope, req.CriticalAnalysisId, req.IsActive);
+            entity.SyncTechnologies(ToTechnologyTuples(req.Technologies));
             _context.Equipments.Add(entity);
             await _context.SaveChangesAsync();
 
@@ -107,8 +106,7 @@ public class EquipmentController : ControllerBase
     [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
     public async Task<ActionResult<EquipmentDto>> Update([FromRoute] Guid id, [FromBody] UpdateEquipmentRequest req)
     {
-        var entity = await _context.Equipments
-            .Include(e => e.Photos)
+        var entity = await WithDetails(_context.Equipments)
             .FirstOrDefaultAsync(e => e.Id == id);
         if (entity == null) return NotFound(new { message = "Equipamento não encontrado" });
 
@@ -120,7 +118,9 @@ public class EquipmentController : ControllerBase
 
         try
         {
-            entity.UpdateDetails(req.Name, req.ManufacturerId, req.Model, req.Technology, req.Requirement, req.Scope, req.CriticalAnalysisId);
+            entity.UpdateDetails(req.Name, req.ManufacturerId, req.Model, req.Requirement, req.Scope, req.CriticalAnalysisId);
+            var removed = entity.SyncTechnologies(ToTechnologyTuples(req.Technologies));
+            _context.EquipmentTechnologies.RemoveRange(removed);
             if (req.IsActive != entity.IsActive)
             {
                 if (req.IsActive) entity.Activate();
@@ -144,8 +144,7 @@ public class EquipmentController : ControllerBase
     [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
     public async Task<ActionResult<EquipmentDto>> Toggle([FromRoute] Guid id)
     {
-        var entity = await _context.Equipments
-            .Include(e => e.Photos)
+        var entity = await WithDetails(_context.Equipments)
             .FirstOrDefaultAsync(e => e.Id == id);
         if (entity == null) return NotFound(new { message = "Equipamento não encontrado" });
 
@@ -177,10 +176,27 @@ public class EquipmentController : ControllerBase
             return BadRequest(new { message = "Não é possível excluir equipamento com serviços existentes" });
         }
 
+        if (await _context.ProposalItems.AnyAsync(i => i.EquipmentId == id))
+        {
+            return BadRequest(new { message = "Não é possível excluir equipamento utilizado em propostas. Desative-o." });
+        }
+
         _context.Equipments.Remove(entity);
         await _context.SaveChangesAsync();
         return NoContent();
     }
+
+    /// <summary>Equipamento com fotos, tecnologias e fabricante (o que o DTO precisa).</summary>
+    private static IQueryable<EquipmentModel> WithDetails(IQueryable<EquipmentModel> query) =>
+        query
+            .Include(e => e.Photos)
+            .Include(e => e.Technologies)
+            .Include(e => e.Manufacturer)
+            .AsSplitQuery();
+
+    private static IEnumerable<(Guid? Id, string Name, string? Description)> ToTechnologyTuples(
+        IEnumerable<EquipmentTechnologyRequest>? technologies) =>
+        (technologies ?? []).Select(t => (t.Id, t.Name, t.Description));
 
     private async Task<EquipmentDto> ToDtoAsync(Models.EquipmentModel eq)
     {
@@ -201,9 +217,17 @@ public class EquipmentController : ControllerBase
             Name = eq.Name,
             ManufacturerId = eq.ManufacturerId,
             Model = eq.Model,
-            Technology = eq.Technology,
+            ManufacturerName = eq.Manufacturer?.Name ?? string.Empty,
+            Technologies = eq.Technologies
+                .OrderBy(t => t.CreatedAt)
+                .ThenBy(t => t.Name)
+                .Select(t => new EquipmentTechnologyDto { Id = t.Id, Name = t.Name, Description = t.Description })
+                .ToList(),
+            Version = eq.Version,
+            CreatedAt = eq.CreatedAt,
+            UpdatedAt = eq.UpdatedAt,
             Requirement = eq.Requirement,
-            Scope = eq.Scope,
+            Scope = eq.Scope ?? string.Empty,
             CriticalAnalysisId = eq.CriticalAnalysisId,
             IsActive = eq.IsActive,
             Photos = photos

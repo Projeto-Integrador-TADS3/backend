@@ -47,7 +47,9 @@ public class DashboardController : ControllerBase
         IQueryable<ProposalModel> proposalsQuery = _context.Proposals
             .Include(p => p.Company)
             .Include(p => p.User)
-            .Include(p => p.ProposalServices)
+            .Include(p => p.Items)
+            .Where(p => p.SupersededByProposalId == null)
+            .AsSplitQuery()
             .AsNoTracking();
 
         if (year.HasValue)
@@ -86,6 +88,9 @@ public class DashboardController : ControllerBase
             TotalClients = await _context.Companies.CountAsync(),
             TotalServices = await _context.Services.CountAsync(),
             InternalServices = await _context.Services.CountAsync(s => s.Type == ServiceType.Interno),
+            ExternalServices = await _context.Services.CountAsync(s => s.Type == ServiceType.Externo),
+            TotalEquipments = equipmentsByManufacturer.Sum(item => item.TotalEquipments),
+            ActiveEquipments = equipmentsByManufacturer.Sum(item => item.ActiveEquipments),
             StatusBreakdown = proposals
                 .GroupBy(p => p.Status)
                 .OrderBy(group => group.Key)
@@ -126,7 +131,7 @@ public class DashboardController : ControllerBase
                     Status = (int)p.Status,
                     TotalPrice = PriceRedaction.Redact(p.TotalPrice, User),
                     CreatedAt = p.CreatedAt,
-                    ItemsCount = p.ProposalServices.Count,
+                    ItemsCount = p.Items.Count,
                     Code = p.Code
                 })
                 .ToList()

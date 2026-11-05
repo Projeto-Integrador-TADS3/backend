@@ -16,6 +16,27 @@ public class CompanyModelConfiguration : IEntityTypeConfiguration<CompanyModel>
         builder.Property(x => x.Name).IsRequired().HasMaxLength(120);
         builder.Property(x => x.Cnpj).IsRequired().HasMaxLength(18);
         builder.Property(x => x.Address).IsRequired().HasMaxLength(255);
+        builder.Property(x => x.TradeName).IsRequired().HasMaxLength(120);
+        builder.Property(x => x.StateRegistration).IsRequired().HasMaxLength(30);
+        builder.Property(x => x.MunicipalRegistration).IsRequired().HasMaxLength(30);
+        builder.Property(x => x.Email).IsRequired().HasMaxLength(180);
+        builder.Property(x => x.Phone).IsRequired().HasMaxLength(30);
+        builder.Property(x => x.Website).IsRequired().HasMaxLength(200);
+        builder.Property(x => x.Segment).IsRequired().HasMaxLength(120);
+        builder.Property(x => x.ZipCode).IsRequired().HasMaxLength(10);
+        builder.Property(x => x.Street).IsRequired().HasMaxLength(160);
+        builder.Property(x => x.Number).IsRequired().HasMaxLength(20);
+        builder.Property(x => x.Complement).IsRequired().HasMaxLength(120);
+        builder.Property(x => x.District).IsRequired().HasMaxLength(120);
+        builder.Property(x => x.City).IsRequired().HasMaxLength(120);
+        builder.Property(x => x.State).IsRequired().HasMaxLength(2);
+        builder.Property(x => x.Notes).IsRequired().HasColumnType("longtext");
+        builder.Property(x => x.Version).IsRequired().HasDefaultValue(1);
+
+        builder.Ignore(x => x.FullAddress);
+        builder.Ignore(x => x.PrimaryContact);
+        builder.Ignore(x => x.EffectiveEmail);
+        builder.Ignore(x => x.EffectivePhone);
 
         builder.HasIndex(x => x.Cnpj).IsUnique();
 

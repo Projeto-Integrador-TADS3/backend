@@ -36,10 +36,11 @@ public class ContactsController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize]
+    [Authorize(Roles = "Comercial,Admin")]
     public async Task<ActionResult<ContactDto>> Create(Guid clientId, [FromBody] ContactRequest request)
     {
-        var company = await _context.Companies.FirstOrDefaultAsync(x => x.Id == clientId);
+        // Contatos carregados: a foto da nova versão do cliente precisa de todos eles.
+        var company = await _context.Companies.Include(x => x.Contacts).FirstOrDefaultAsync(x => x.Id == clientId);
         if (company == null)
         {
             return NotFound(new { message = "Cliente não encontrado" });
@@ -58,15 +59,15 @@ public class ContactsController : ControllerBase
     }
 
     [HttpPut("{contactId:guid}")]
-    [Authorize]
+    [Authorize(Roles = "Comercial,Admin")]
     public async Task<ActionResult<ContactDto>> Update(
         Guid clientId,
         Guid contactId,
         [FromBody] ContactRequest request)
     {
-        var contact = await _context.Contacts
-            .FirstOrDefaultAsync(x => x.CompanyId == clientId && x.Id == contactId);
-        if (contact == null)
+        var company = await _context.Companies.Include(x => x.Contacts).FirstOrDefaultAsync(x => x.Id == clientId);
+        var contact = company?.Contacts.FirstOrDefault(x => x.Id == contactId);
+        if (company == null || contact == null)
         {
             return NotFound(new { message = "Contato não encontrado" });
         }
@@ -74,6 +75,7 @@ public class ContactsController : ControllerBase
         try
         {
             contact.UpdateDetails(request.Name, request.Email, request.Phone, request.Role);
+            company.Touch(); // mudança no contato = nova versão do cliente
             await _context.SaveChangesAsync();
             return Ok(ClientsController.ToDto(contact));
         }
@@ -84,17 +86,24 @@ public class ContactsController : ControllerBase
     }
 
     [HttpDelete("{contactId:guid}")]
-    [Authorize]
+    [Authorize(Roles = "Comercial,Admin")]
     public async Task<IActionResult> Delete(Guid clientId, Guid contactId)
     {
-        var contact = await _context.Contacts
-            .FirstOrDefaultAsync(x => x.CompanyId == clientId && x.Id == contactId);
-        if (contact == null)
+        var company = await _context.Companies.Include(x => x.Contacts).FirstOrDefaultAsync(x => x.Id == clientId);
+        var contact = company?.Contacts.FirstOrDefault(x => x.Id == contactId);
+        if (company == null || contact == null)
         {
             return NotFound(new { message = "Contato não encontrado" });
         }
 
+        if (company.Contacts.Count == 1)
+        {
+            return BadRequest(new { message = "O cliente precisa de pelo menos um contato." });
+        }
+
+        company.Contacts.Remove(contact);
         _context.Contacts.Remove(contact);
+        company.Touch(); // mudança no contato = nova versão do cliente
         await _context.SaveChangesAsync();
         return NoContent();
     }

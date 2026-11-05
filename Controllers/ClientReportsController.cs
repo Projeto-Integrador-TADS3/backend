@@ -36,6 +36,7 @@ public class ClientReportsController : ControllerBase
 
         var query = _context.Proposals
             .Include(p => p.Company)
+            .Where(p => p.SupersededByProposalId == null)
             .AsNoTracking();
 
         if (clientId.HasValue)
@@ -45,12 +46,12 @@ public class ClientReportsController : ControllerBase
 
         if (fromDate.HasValue)
         {
-            query = query.Where(p => p.CreatedAt >= fromDate.Value.ToUniversalTime());
+            query = query.Where(p => p.CreatedAt >= BrazilTime.StartOfLocalDayUtc(fromDate.Value));
         }
 
         if (toDate.HasValue)
         {
-            var exclusiveEnd = toDate.Value.Date.AddDays(1).ToUniversalTime();
+            var exclusiveEnd = BrazilTime.StartOfLocalDayUtc(toDate.Value.Date.AddDays(1));
             query = query.Where(p => p.CreatedAt < exclusiveEnd);
         }
 

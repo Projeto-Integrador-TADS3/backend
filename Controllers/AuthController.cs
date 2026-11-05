@@ -1,6 +1,9 @@
 namespace Controllers;
 
 using Commands.Auth;
+using Data;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.EntityFrameworkCore;
 using DTOs;
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
@@ -16,11 +19,13 @@ public class AuthController : ControllerBase
 {
     private readonly IMediator _mediator;
     private readonly ILogger<AuthController> _logger;
+    private readonly AppDbContext _context;
 
-    public AuthController(IMediator mediator, ILogger<AuthController> logger)
+    public AuthController(IMediator mediator, ILogger<AuthController> logger, AppDbContext context)
     {
         _mediator = mediator;
         _logger = logger;
+        _context = context;
     }
 
     /// <summary>
@@ -32,6 +37,7 @@ public class AuthController : ControllerBase
     /// <response code="400">Email ou senha inválidos</response>
     /// <response code="401">Credenciais incorretas</response>
     [HttpPost("login")]
+    [AllowAnonymous]
     [ProducesResponseType(statusCode: 200, type: typeof(LoginResponse))]
     [ProducesResponseType(statusCode: 401, type: typeof(ProblemDetails))]
     public async Task<ActionResult<LoginResponse>> Login([FromBody] LoginRequest request)
@@ -62,6 +68,7 @@ public class AuthController : ControllerBase
     /// <response code="400">CPF ou senha inválidos</response>
     /// <response code="401">Credenciais incorretas</response>
     [HttpPost("login/cpf")]
+    [AllowAnonymous]
     [ProducesResponseType(statusCode: 200, type: typeof(LoginResponse))]
     [ProducesResponseType(statusCode: 401, type: typeof(ProblemDetails))]
     public async Task<ActionResult<LoginResponse>> LoginCpf([FromBody] CpfLoginRequest request)
@@ -86,6 +93,7 @@ public class AuthController : ControllerBase
     /// Renova tokens usando refresh token
     /// </summary>
     [HttpPost("refresh")]
+    [AllowAnonymous]
     [ProducesResponseType(statusCode: 200, type: typeof(LoginResponse))]
     [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
     public async Task<ActionResult<LoginResponse>> Refresh([FromBody] DTOs.RefreshRequest request)
@@ -115,6 +123,7 @@ public class AuthController : ControllerBase
     /// <response code="400">Dados inválidos</response>
     /// <response code="409">Email ou CPF já existe</response>
     [HttpPost("register")]
+    [AllowAnonymous]
     [ProducesResponseType(statusCode: 201, type: typeof(UserAuthDto))]
     [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
     [ProducesResponseType(statusCode: 409, type: typeof(ProblemDetails))]
@@ -158,6 +167,18 @@ public class AuthController : ControllerBase
         if (!Enum.TryParse<UserRole>(request.Role, ignoreCase: true, out var role))
         {
             return BadRequest(new { message = "Papel inválido. Use Admin, Comercial ou Engenheiro" });
+        }
+
+        // Só Admin cadastra usuários. Exceção: banco sem nenhum usuário (cria o Admin inicial).
+        var hasUsers = await _context.Users.AnyAsync();
+        if (hasUsers && !User.IsInRole("Admin"))
+        {
+            return User.Identity?.IsAuthenticated == true ? Forbid() : Unauthorized(new { message = "Faça login como Admin para cadastrar usuários" });
+        }
+
+        if (!hasUsers && role != UserRole.Admin)
+        {
+            return BadRequest(new { message = "O primeiro usuário do sistema deve ser Admin" });
         }
 
         try

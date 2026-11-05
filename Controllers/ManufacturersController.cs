@@ -31,7 +31,8 @@ public class ManufacturersController : ControllerBase
         var dtos = items.Select(m => new ManufacturerDto
         {
             Id = m.Id,
-            Name = m.Name
+            Name = m.Name,
+            Version = m.Version
         });
 
         return Ok(dtos);
@@ -48,7 +49,8 @@ public class ManufacturersController : ControllerBase
         return Ok(new ManufacturerDto
         {
             Id = entity.Id,
-            Name = entity.Name
+            Name = entity.Name,
+            Version = entity.Version
         });
     }
 
@@ -75,7 +77,8 @@ public class ManufacturersController : ControllerBase
             var dto = new ManufacturerDto
             {
                 Id = entity.Id,
-                Name = entity.Name
+                Name = entity.Name,
+            Version = entity.Version
             };
 
             return CreatedAtAction(nameof(GetById), new { id = dto.Id }, dto);
@@ -113,7 +116,8 @@ public class ManufacturersController : ControllerBase
             return Ok(new ManufacturerDto
             {
                 Id = entity.Id,
-                Name = entity.Name
+                Name = entity.Name,
+            Version = entity.Version
             });
         }
         catch (ArgumentException ex)

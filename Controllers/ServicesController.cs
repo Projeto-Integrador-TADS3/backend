@@ -150,9 +150,21 @@ public class ServicesController : ControllerBase
             else
             {
                 var deadlineDays = entity.Type == ServiceType.Externo ? entity.DeadlineDays : req.DeadlineDays;
-                var legacyPrice = req.Price;
-                entity.UpdateDetails(req.Description, legacyPrice, deadlineDays, req.Type);
-                ApplyPricing(entity, req.FinancialPrice, req.CommercialPrice, req.CommercialWeight, legacyPrice);
+                var hasPricing = req.Price.HasValue || req.FinancialPrice.HasValue
+                    || req.CommercialPrice.HasValue || req.CommercialWeight.HasValue;
+                if (hasPricing)
+                {
+                    var legacyPrice = req.Price ?? entity.Price;
+                    entity.UpdateDetails(req.Description, legacyPrice, deadlineDays, req.Type);
+                    ApplyPricing(entity, req.FinancialPrice, req.CommercialPrice, req.CommercialWeight, legacyPrice);
+                }
+                else
+                {
+                    // Sem campos de preço no corpo: mantém os valores atuais.
+                    entity.UpdateOperationalDetails(req.Description, deadlineDays);
+                    entity.UpdateType(req.Type);
+                }
+
                 if (req.RoleHours != null)
                 {
                     entity.ReplaceRoleHours(req.RoleHours.Select(x => (x.Role, x.Hours, x.HourlyRate)));
@@ -218,7 +230,8 @@ public class ServicesController : ControllerBase
             BasePrice = PriceRedaction.Redact(service.BasePrice, User),
             FinancialPrice = PriceRedaction.Redact(service.FinancialPrice, User),
             CommercialPrice = PriceRedaction.Redact(service.CommercialPrice, User),
-            CommercialWeight = service.CommercialWeight,
+            CommercialWeight = PriceRedaction.CanSeePrices(User) ? service.CommercialWeight : null,
+            Version = service.Version,
             DeadlineDays = service.DeadlineDays,
             Type = service.Type,
             RoleHours = service.RoleHours

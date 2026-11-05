@@ -1,65 +1,158 @@
-# Quickstart — Backend API (rápido)
+# EASY — API
 
-Objetivo: rodar a API em Docker e testar registro, login e refresh de token.
+API do **EASY**, sistema de gestão comercial e técnica de propostas para laboratórios de calibração e ensaios. Atende o front-end web e o aplicativo móvel dos engenheiros.
 
-Pré-requisitos
-- Docker & Docker Compose instalados
+## Sumário
 
-Rodando a API
-1. Build e start (background):
+- [Tecnologias](#tecnologias)
+- [Como executar](#como-executar)
+- [Primeiro acesso](#primeiro-acesso)
+- [Dados de demonstração](#dados-de-demonstração)
+- [Configuração](#configuração)
+- [Perfis e regras de acesso](#perfis-e-regras-de-acesso)
+- [Funcionalidades principais](#funcionalidades-principais)
+- [Documentação dos endpoints](#documentação-dos-endpoints)
+- [Testes](#testes)
+- [Estrutura do projeto](#estrutura-do-projeto)
+
+## Tecnologias
+
+| Área | Tecnologia |
+| --- | --- |
+| Base | .NET 8, ASP.NET Core |
+| Dados | Entity Framework Core 8, MySQL 8 (Pomelo) |
+| Autenticação | JWT com refresh token, senhas com BCrypt |
+| Tempo real | SignalR |
+| Arquivos | Amazon S3 (fotos de equipamentos) |
+
+## Como executar
+
+Pré-requisitos: Docker e Docker Compose.
 
 ```bash
-docker compose up --build -d
+docker compose up --build -d          # sobe MySQL, API, front-end e túnel
+docker compose logs api --tail 200    # acompanha os logs da API
+docker compose down                   # encerra os serviços
 ```
 
-2. Ver logs da API (opcional):
+A API responde em `http://localhost:5000`. As migrations do banco são aplicadas automaticamente na inicialização, inclusive sobre bancos com dados de versões anteriores.
 
-```bash
-docker compose logs api --tail 200
-```
-
-Verificando o banco
+Para conferir o banco:
 
 ```bash
 docker exec -i backend_tads3_mysql mysql -u tads3user -ptads3password -D backend_tads3 -e "SHOW TABLES;"
 ```
 
-Testes rápidos (exemplos)
+## Primeiro acesso
 
-Usando curl:
+Toda a API exige autenticação, com exceção do login, da renovação de token, do health check e do link público de proposta. **Somente um Admin cadastra usuários.** Com o banco vazio, o cadastro sem login é liberado uma única vez para criar o Admin inicial:
 
 ```bash
-# Registrar
+# 1. Criar o Admin inicial (só funciona com o banco sem usuários)
 curl -s -X POST http://localhost:5000/api/auth/register \
   -H "Content-Type: application/json" \
-  -d '{"name":"Test User","email":"test@example.com","password":"Password123!","confirmPassword":"Password123!"}'
+  -d '{"name":"Administrador","email":"admin@empresa.com.br","cpf":"12345678901","password":"SenhaForte123!","confirmPassword":"SenhaForte123!","role":"Admin"}'
 
-# Login
+# 2. Fazer login
 curl -s -X POST http://localhost:5000/api/auth/login \
   -H "Content-Type: application/json" \
-  -d '{"email":"test@example.com","password":"Password123!"}'
+  -d '{"email":"admin@empresa.com.br","password":"SenhaForte123!"}'
 
-# Refresh (substitua <token> pelo refreshToken retornado)
-curl -s -X POST http://localhost:5000/api/auth/refresh \
-  -H "Content-Type: application/json" \
-  -d '{"refreshToken":"<token>"}'
+# 3. Cadastrar os demais usuários: mesmo /api/auth/register,
+#    com o cabeçalho "Authorization: Bearer <token do Admin>"
 ```
 
-Usando PowerShell (exemplo usado durante desenvolvimento):
+## Dados de demonstração
 
-```powershell
-$guid = [guid]::NewGuid().ToString();
-$email = "$($guid)@example.com";
-$registerBody = @{ name="Test User"; email=$email; password="Password123!"; confirmPassword="Password123!" } | ConvertTo-Json;
-Invoke-RestMethod -Uri 'http://localhost:5000/api/auth/register' -Method Post -Body $registerBody -ContentType 'application/json'
+Para apresentações e testes manuais, há um conjunto de dados de exemplo: fabricantes, análises críticas com horas, equipamentos com mais de uma tecnologia, serviços, clientes com contatos e 14 propostas em status, etapas e meses variados.
 
-# Depois faça login e use o refreshToken retornado para testar /api/auth/refresh
-```
-
-Parar os containers
+1. Inicie a API ao menos uma vez, para criar as tabelas.
+2. Crie o Admin inicial (veja [Primeiro acesso](#primeiro-acesso)). As propostas de exemplo ficam em nome dele.
+3. Execute o carregamento:
 
 ```bash
-docker compose down
+./scripts/run-seed.sh             # Linux/macOS
+./scripts/run-seed.sh --volume    # inclui 250 propostas extras para testar filtros e painéis
 ```
 
+```powershell
+.\scripts\run-seed.ps1            # Windows
+.\scripts\run-seed.ps1 -Volume
+```
 
+O carregamento pode ser repetido: ele substitui apenas os próprios registros de exemplo. Ao final, a API é reiniciada para gerar o histórico inicial de versões dos cadastros. As propostas de volume usam códigos com o sufixo `-carga`, para não consumir a numeração real.
+
+## Configuração
+
+As chaves podem ser definidas no `appsettings.json` ou por variáveis de ambiente, usando `__` como separador.
+
+| Variável | Descrição |
+| --- | --- |
+| `ConnectionStrings__DefaultConnection` | Conexão com o MySQL. |
+| `JwtSettings__SecretKey` | Segredo de assinatura dos tokens. Também protege os links de proposta enviados aos clientes. **Use um valor próprio e forte em produção.** |
+| `JwtSettings__Issuer`, `JwtSettings__Audience` | Emissor e público dos tokens. |
+| `Cors__AllowedOrigins` | Domínios do front-end separados por `;` (ex.: `https://easy.empresa.com.br`). Sem valor, aceita qualquer origem. A API não usa cookies, então não há envio de credenciais. |
+| `Aws__BucketName`, `Aws__Region` | Bucket e região do S3 para fotos. Credenciais seguem a cadeia padrão da AWS (veja `.env.example` e `scripts/README.md`). |
+
+## Perfis e regras de acesso
+
+| Perfil | Vê valores | Permissões |
+| --- | --- | --- |
+| **Admin** | Sim | Acesso completo, incluindo usuários, auditoria e desempenho da equipe. |
+| **Comercial** | Sim | Clientes, contatos, fabricantes e propostas: criar, revisar, aprovar, reprovar e gerar link para o cliente. Painel comercial. |
+| **Engenheiro** | **Não** | Catálogo técnico (equipamentos, serviços e análises críticas), etapa de execução das propostas e painel de engenharia. |
+
+Regras transversais:
+
+- **Valores monetários:** todo campo de valor nos DTOs é marcado com `[Money]` e omitido da resposta para quem não é Comercial ou Admin (`Utils/MoneySerialization.cs`). A API não inicia se algum DTO tiver um campo com nome de valor (`Price`, `Value`, `Revenue`…) sem classificação explícita, o que impede vazamentos por esquecimento. Os controllers também anulam esses valores antes de montar a resposta (`PriceRedaction`), como segunda camada de proteção. A única exceção são os DTOs marcados com `[ClientFacing]`, usados no link público, em que o cliente vê os valores da própria proposta.
+- **Erros:** violação de regra de negócio retorna `400`; gravações simultâneas conflitantes, como duas revisões da mesma proposta, retornam `409`; falhas inesperadas retornam `500` sem detalhes internos. O corpo é sempre `{ "message": "..." }` (`Utils/ApiExceptionHandler.cs`).
+- **Datas:** gravadas e retornadas em UTC (sufixo `Z`). Filtros e agrupamentos por dia ou mês seguem o horário de Brasília.
+
+## Funcionalidades principais
+
+- **Propostas congeladas:** cada proposta guarda uma cópia completa do cliente, contato, equipamentos, tecnologias, análises críticas, serviços, horas e preços no momento da emissão. Alterações posteriores no cadastro não afetam propostas existentes.
+- **Itens com quantidades:** cada item combina um equipamento, uma tecnologia, a quantidade de equipamentos, a quantidade de amostras e um ou mais serviços. O subtotal é a soma dos serviços multiplicada pela quantidade de equipamentos.
+- **Revisões:** editar uma proposta cria uma nova revisão (Rev.00, Rev.01…). A anterior permanece congelada e é marcada como substituída.
+- **Linha do tempo:** criação, revisões e mudanças de status e de etapa ficam registradas com autor e data.
+- **Aceite pelo cliente:** `POST /api/proposals/{id}/share-link` gera um link assinado, válido por 30 dias. Com ele, o cliente consulta e responde a proposta sem login, sem ver a composição interna de custos.
+- **Versionamento de cadastros:** equipamentos, serviços, análises críticas, clientes e fabricantes guardam número de versão e uma cópia de cada versão (`GET /api/versions`).
+- **Painéis por perfil:** painel comercial (funil, conversão, valores, clientes e follow-ups) e painel de engenharia (fila de execução, prazos, atrasos e horas), sem nenhum valor no painel de engenharia.
+- **Listagem gerencial:** filtros, ordenação, paginação, totais e exportação em CSV compatível com o Excel em português.
+- **Tempo real:** o hub SignalR `/hubs/proposals` notifica toda criação, revisão e mudança de status ou de etapa. As notificações não incluem valores.
+
+## Documentação dos endpoints
+
+Com a API em ambiente de desenvolvimento (`ASPNETCORE_ENVIRONMENT=Development`), a documentação interativa fica em `http://localhost:5000/swagger`. Ela lista todos os endpoints, parâmetros e modelos de resposta e permite testar chamadas autenticadas pelo botão **Authorize**.
+
+## Testes
+
+Os testes ponta a ponta sobem um MySQL e a API em contêineres descartáveis e validam o comportamento real contra o banco:
+
+```bash
+./tests/e2e/run.sh              # todas as baterias
+./tests/e2e/run.sh seguranca    # apenas uma: legado | paineis | seguranca
+```
+
+| Bateria | O que cobre |
+| --- | --- |
+| `legado` | Atualização de um banco com dados no formato antigo, criação de propostas, congelamento, revisões, versionamento e ocultação de valores. |
+| `paineis` | Listagem com filtros, paginação e totais, exportação CSV e os painéis comercial e de engenharia. |
+| `seguranca` | Cadastro restrito, gestão de usuários, bloqueio sem login, valores por perfil, link do cliente e versionamento de contatos. |
+
+Requisitos: Docker e Python 3. Os contêineres são removidos ao final.
+
+## Estrutura do projeto
+
+```text
+backend/
+├── Controllers/        # Endpoints HTTP
+├── Data/               # DbContext, configurações do EF Core e migrations
+├── DTOs/               # Contratos de entrada e saída
+├── Hubs/               # Hub SignalR de propostas
+├── Models/             # Entidades de domínio e regras de negócio
+├── Queries/            # Filtros e projeções de propostas
+├── Services/           # Autenticação, notificações, links de proposta, exportação CSV
+├── Utils/              # Ocultação de valores, tratamento de erros, fuso horário
+├── scripts/            # Dados de demonstração e provisionamento do S3
+└── tests/e2e/          # Testes ponta a ponta
+```

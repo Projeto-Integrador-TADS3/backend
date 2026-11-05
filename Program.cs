@@ -15,6 +15,15 @@ using Amazon.S3;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllers();
+
+// Valores monetários: um único ponto esconde todo campo [Money] de quem não pode ver preço.
+Utils.MoneySerialization.AssertDtosClassified(typeof(Program).Assembly);
+builder.Services.AddOptions<Microsoft.AspNetCore.Mvc.JsonOptions>()
+    .Configure<IHttpContextAccessor>((options, accessor) =>
+        options.JsonSerializerOptions.TypeInfoResolver = new System.Text.Json.Serialization.Metadata.DefaultJsonTypeInfoResolver
+        {
+            Modifiers = { Utils.MoneySerialization.HideMoneyFor(accessor) }
+        });
 builder.Services.AddEndpointsApiExplorer();
 
 // Configuração do Swagger/OpenAPI
@@ -123,23 +132,61 @@ builder.Services.AddAuthentication(options =>
             ValidateLifetime = true,
             ClockSkew = TimeSpan.Zero
         };
+
+        // SignalR (WebSocket) não envia header Authorization: o token vem na query string.
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var accessToken = context.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(accessToken)
+                    && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                {
+                    context.Token = accessToken;
+                }
+
+                return Task.CompletedTask;
+            }
+        };
     });
 
-builder.Services.AddAuthorization();
+// Toda rota exige login, salvo as marcadas com [AllowAnonymous] (login, refresh, health, link público).
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
+builder.Services.AddScoped<ProposalShareLinks>();
 
 // Registrar serviços de autenticação
 builder.Services.AddScoped<PasswordHasher>();
 builder.Services.AddScoped<TokenService>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<ProposalCodeGenerator>();
+builder.Services.AddScoped<ProposalNotifier>();
+builder.Services.AddExceptionHandler<Utils.ApiExceptionHandler>();
+builder.Services.AddProblemDetails();
+builder.Services.AddSignalR();
 
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowAll", policy =>
     {
-        policy.AllowAnyOrigin()
-              .AllowAnyMethod()
-              .AllowAnyHeader();
+        // A API usa JWT no header (sem cookies), então não precisa de credenciais CORS.
+        // Em produção, defina Cors:AllowedOrigins (ex.: "https://easy.exemplo.com.br;http://localhost:8080").
+        var allowedOrigins = (builder.Configuration["Cors:AllowedOrigins"] ?? string.Empty)
+            .Split(';', ',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (allowedOrigins.Length > 0)
+        {
+            policy.WithOrigins(allowedOrigins);
+        }
+        else
+        {
+            policy.AllowAnyOrigin();
+        }
+
+        policy.AllowAnyMethod().AllowAnyHeader();
     });
 });
 
@@ -166,6 +213,7 @@ using (var scope = app.Services.CreateScope())
             try
             {
                 await context.Database.MigrateAsync();
+                await VersionBackfill.RunAsync(context);
                 break;
             }
             catch (Exception ex)
@@ -210,9 +258,11 @@ if (!app.Environment.IsDevelopment())
 {
     app.UseHttpsRedirection();
 }
+app.UseExceptionHandler();
 app.UseCors("AllowAll");
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
+app.MapHub<Hubs.ProposalsHub>(Hubs.ProposalsHub.Route);
 
 app.Run();

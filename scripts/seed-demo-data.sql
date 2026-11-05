@@ -1,183 +1,361 @@
+-- =============================================================================
+-- EASY — Dados de demonstração
+--
+-- Popula catálogo (fabricantes, análises críticas, equipamentos com tecnologias,
+-- serviços com horas por cargo), clientes com contatos e 14 propostas em vários
+-- status, etapas e meses, já no formato atual (itens congelados, quantidades,
+-- linha do tempo, prazos).
+--
+-- Pré-requisitos:
+--   1. API iniciada ao menos uma vez (migrations aplicadas).
+--   2. Um usuário Admin criado (ver "Primeiro acesso" no README). As propostas
+--      ficam em nome do primeiro Admin cadastrado.
+--
+-- Pode ser executado mais de uma vez: recria apenas os registros de demonstração.
+-- Depois de rodar, reinicie a API para gerar o histórico inicial de versões.
+-- =============================================================================
+
 SET NAMES utf8mb4;
 
-START TRANSACTION;
+DROP PROCEDURE IF EXISTS SeedDemoData;
 
-INSERT INTO `Manufacturers` (`Id`, `Name`, `CreatedAt`, `UpdatedAt`) VALUES
-('10000000-0000-0000-0000-000000000001', 'Dell Technologies', NOW(), NULL),
-('10000000-0000-0000-0000-000000000002', 'HP Enterprise', NOW(), NULL),
-('10000000-0000-0000-0000-000000000003', 'Lenovo', NOW(), NULL),
-('10000000-0000-0000-0000-000000000004', 'Cisco', NOW(), NULL),
-('10000000-0000-0000-0000-000000000005', 'APC Schneider', NOW(), NULL)
-ON DUPLICATE KEY UPDATE
-  `Name` = VALUES(`Name`),
-  `UpdatedAt` = NOW();
+DELIMITER //
 
-INSERT INTO `Users` (`Id`, `Name`, `Email`, `Cpf`, `PasswordHash`, `Role`, `CreatedAt`, `UpdatedAt`) VALUES
-('20000000-0000-0000-0000-000000000001', 'Admin Demo', 'admin.seed@easy.local', '99999999999', 'seed-only-password-hash', 'Admin', NOW(), NULL)
-ON DUPLICATE KEY UPDATE
-  `Name` = VALUES(`Name`),
-  `Role` = VALUES(`Role`),
-  `UpdatedAt` = NOW();
+CREATE PROCEDURE SeedDemoData()
+BEGIN
+  DECLARE owner_id CHAR(36);
+  DECLARE now_utc DATETIME(6) DEFAULT UTC_TIMESTAMP(6);
 
-INSERT INTO `Companies` (`Id`, `Name`, `Cnpj`, `Address`, `CreatedAt`, `UpdatedAt`) VALUES
-('30000000-0000-0000-0000-000000000001', 'Atlas Energia Ltda', '12.345.678/0001-10', 'Av. Paulista, 1000 - Sao Paulo/SP', NOW(), NULL),
-('30000000-0000-0000-0000-000000000002', 'Norte Cloud Services', '23.456.789/0001-20', 'Rua da Assembleia, 88 - Rio de Janeiro/RJ', NOW(), NULL),
-('30000000-0000-0000-0000-000000000003', 'Logix Transportes', '34.567.890/0001-30', 'Av. Amazonas, 2300 - Belo Horizonte/MG', NOW(), NULL),
-('30000000-0000-0000-0000-000000000004', 'Hospital Viva Mais', '45.678.901/0001-40', 'Rua XV de Novembro, 650 - Curitiba/PR', NOW(), NULL),
-('30000000-0000-0000-0000-000000000005', 'Mercurio Retail Group', '56.789.012/0001-50', 'Av. Ipiranga, 1555 - Porto Alegre/RS', NOW(), NULL)
-ON DUPLICATE KEY UPDATE
-  `Name` = VALUES(`Name`),
-  `Address` = VALUES(`Address`),
-  `UpdatedAt` = NOW();
+  SELECT Id INTO owner_id FROM Users WHERE Role = 'Admin' ORDER BY CreatedAt LIMIT 1;
+  IF owner_id IS NULL THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'Crie o usuario Admin inicial antes de rodar o seed (veja o README).';
+  END IF;
 
-INSERT INTO `Contacts` (`Id`, `CompanyId`, `Name`, `Email`, `Phone`, `Role`, `CreatedAt`, `UpdatedAt`) VALUES
-('80000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', 'Compras Atlas', 'compras@atlasenergia.com', '(11) 4002-1001', 'Principal', NOW(), NULL),
-('80000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000002', 'TI Norte Cloud', 'ti@nortecloud.com', '(21) 4002-1002', 'Principal', NOW(), NULL),
-('80000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000003', 'Infra Logix', 'infra@logix.com', '(31) 4002-1003', 'Principal', NOW(), NULL),
-('80000000-0000-0000-0000-000000000004', '30000000-0000-0000-0000-000000000004', 'Engenharia Viva Mais', 'engenharia@vivamais.com', '(41) 4002-1004', 'Principal', NOW(), NULL),
-('80000000-0000-0000-0000-000000000005', '30000000-0000-0000-0000-000000000005', 'Operações Mercurio', 'operacoes@mercurioretail.com', '(51) 4002-1005', 'Principal', NOW(), NULL)
-ON DUPLICATE KEY UPDATE
-  `Name` = VALUES(`Name`),
-  `Email` = VALUES(`Email`),
-  `Phone` = VALUES(`Phone`),
-  `Role` = VALUES(`Role`),
-  `UpdatedAt` = NOW();
+  START TRANSACTION;
 
-INSERT INTO `Equipments` (`Id`, `Name`, `ManufacturerId`, `Model`, `Requirement`, `Scope`, `IsActive`, `CreatedAt`, `UpdatedAt`) VALUES
-('40000000-0000-0000-0000-000000000001', 'Servidor Rack PowerEdge', '10000000-0000-0000-0000-000000000001', 'R750xs', 'Rack 42U dedicado', '<h1>Servidor Rack</h1><p>Instalacao, validacao de RAID, firmware e entrega documentada.</p><ul><li>Checklist eletrico</li><li>Plano de rollback</li></ul>', 1, NOW(), NULL),
-('40000000-0000-0000-0000-000000000002', 'Storage Corporativo', '10000000-0000-0000-0000-000000000001', 'PowerVault ME5024', 'Rede 10GbE', '<h1>Storage</h1><p>Provisionamento de volumes, pools e boas praticas de backup.</p>', 1, NOW(), NULL),
-('40000000-0000-0000-0000-000000000003', 'Servidor HPE ProLiant', '10000000-0000-0000-0000-000000000002', 'DL380 Gen11', 'Energia redundante', '<h1>Servidor HPE</h1><p>Preparacao para virtualizacao e monitoramento basico.</p>', 1, NOW(), NULL),
-('40000000-0000-0000-0000-000000000004', 'Notebook Corporativo', '10000000-0000-0000-0000-000000000002', 'EliteBook 840 G10', 'Windows 11 Pro', '<h1>Notebook</h1><p>Imagem padrao, criptografia, politicas e aplicativos base.</p>', 1, NOW(), NULL),
-('40000000-0000-0000-0000-000000000005', 'Workstation CAD', '10000000-0000-0000-0000-000000000003', 'ThinkStation P3', 'GPU dedicada', '<h1>Workstation</h1><p>Setup para engenharia, drivers certificados e testes de desempenho.</p>', 1, NOW(), NULL),
-('40000000-0000-0000-0000-000000000006', 'Desktop Operacional', '10000000-0000-0000-0000-000000000003', 'ThinkCentre M90q', 'Rede cabeada', '<h1>Desktop</h1><p>Configuracao de dominio, antivirus e perfil de usuario.</p>', 1, NOW(), NULL),
-('40000000-0000-0000-0000-000000000007', 'Switch Core', '10000000-0000-0000-0000-000000000004', 'Catalyst 9500', 'Fibra disponivel', '<h1>Switch Core</h1><p>Configuracao de VLANs, uplinks, STP e baseline de seguranca.</p>', 1, NOW(), NULL),
-('40000000-0000-0000-0000-000000000008', 'Firewall de Borda', '10000000-0000-0000-0000-000000000004', 'Firepower 1120', 'Link dedicado', '<h1>Firewall</h1><p>Politicas de borda, NAT, VPN e regras iniciais.</p>', 1, NOW(), NULL),
-('40000000-0000-0000-0000-000000000009', 'Access Point Wi-Fi 6', '10000000-0000-0000-0000-000000000004', 'Catalyst 9162I', 'PoE disponivel', '<h1>Wi-Fi 6</h1><p>Site survey simples, SSIDs e seguranca WPA2/WPA3.</p>', 1, NOW(), NULL),
-('40000000-0000-0000-0000-000000000010', 'Nobreak Rack', '10000000-0000-0000-0000-000000000005', 'Smart-UPS SRT 3000', 'Circuito dedicado', '<h1>Nobreak</h1><p>Instalacao, autonomia estimada e teste de transferencia.</p>', 1, NOW(), NULL),
-('40000000-0000-0000-0000-000000000011', 'PDU Gerenciavel', '10000000-0000-0000-0000-000000000005', 'AP8941', 'Rack padrao', '<h1>PDU</h1><p>Configuracao de rede, usuarios e monitoramento de consumo.</p>', 1, NOW(), NULL),
-('40000000-0000-0000-0000-000000000012', 'Servidor Legado', '10000000-0000-0000-0000-000000000001', 'R640', 'Inventario previo', '<h1>Servidor Legado</h1><p>Equipamento mantido para historico e consultas.</p>', 0, NOW(), NULL)
-ON DUPLICATE KEY UPDATE
-  `Name` = VALUES(`Name`),
-  `ManufacturerId` = VALUES(`ManufacturerId`),
-  `Model` = VALUES(`Model`),
-  `Requirement` = VALUES(`Requirement`),
-  `Scope` = VALUES(`Scope`),
-  `IsActive` = VALUES(`IsActive`),
-  `UpdatedAt` = NOW();
+  -- Remove as propostas de demonstração anteriores (itens, serviços e eventos saem em cascata).
+  DELETE FROM Proposals WHERE Id LIKE '60000000-%';
 
-INSERT INTO `Services` (`Id`, `EquipmentId`, `Description`, `Price`, `DeadlineDays`, `Type`, `CreatedAt`, `UpdatedAt`) VALUES
-('50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'Instalacao fisica e cabeamento do servidor', 1850.00, 3, 'Externo', NOW(), NULL),
-('50000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000001', 'Configuracao de RAID, BIOS e firmware', 2200.00, 4, 'Interno', NOW(), NULL),
-('50000000-0000-0000-0000-000000000003', '40000000-0000-0000-0000-000000000002', 'Provisionamento de storage e volumes', 3200.00, 5, 'Interno', NOW(), NULL),
-('50000000-0000-0000-0000-000000000004', '40000000-0000-0000-0000-000000000002', 'Integracao de backup e snapshots', 2800.00, 4, 'Externo', NOW(), NULL),
-('50000000-0000-0000-0000-000000000005', '40000000-0000-0000-0000-000000000003', 'Preparacao para virtualizacao', 2600.00, 4, 'Interno', NOW(), NULL),
-('50000000-0000-0000-0000-000000000006', '40000000-0000-0000-0000-000000000003', 'Instalacao onsite HPE ProLiant', 1950.00, 3, 'Externo', NOW(), NULL),
-('50000000-0000-0000-0000-000000000007', '40000000-0000-0000-0000-000000000004', 'Imagem corporativa e politicas', 480.00, 2, 'Interno', NOW(), NULL),
-('50000000-0000-0000-0000-000000000008', '40000000-0000-0000-0000-000000000004', 'Entrega assistida para usuarios', 650.00, 2, 'Externo', NOW(), NULL),
-('50000000-0000-0000-0000-000000000009', '40000000-0000-0000-0000-000000000005', 'Setup CAD e drivers certificados', 1350.00, 3, 'Interno', NOW(), NULL),
-('50000000-0000-0000-0000-000000000010', '40000000-0000-0000-0000-000000000005', 'Teste de performance grafica', 900.00, 2, 'Interno', NOW(), NULL),
-('50000000-0000-0000-0000-000000000011', '40000000-0000-0000-0000-000000000006', 'Configuracao de dominio e perfil', 420.00, 1, 'Interno', NOW(), NULL),
-('50000000-0000-0000-0000-000000000012', '40000000-0000-0000-0000-000000000006', 'Instalacao em lote no cliente', 780.00, 2, 'Externo', NOW(), NULL),
-('50000000-0000-0000-0000-000000000013', '40000000-0000-0000-0000-000000000007', 'Configuracao de VLANs e trunks', 2400.00, 4, 'Interno', NOW(), NULL),
-('50000000-0000-0000-0000-000000000014', '40000000-0000-0000-0000-000000000007', 'Instalacao em rack e certificacao', 2100.00, 3, 'Externo', NOW(), NULL),
-('50000000-0000-0000-0000-000000000015', '40000000-0000-0000-0000-000000000008', 'Politicas de firewall e NAT', 3100.00, 5, 'Interno', NOW(), NULL),
-('50000000-0000-0000-0000-000000000016', '40000000-0000-0000-0000-000000000008', 'VPN site-to-site e acesso remoto', 2600.00, 4, 'Interno', NOW(), NULL),
-('50000000-0000-0000-0000-000000000017', '40000000-0000-0000-0000-000000000009', 'Site survey simplificado', 1500.00, 3, 'Externo', NOW(), NULL),
-('50000000-0000-0000-0000-000000000018', '40000000-0000-0000-0000-000000000009', 'Configuracao de SSIDs e roaming', 1250.00, 3, 'Interno', NOW(), NULL),
-('50000000-0000-0000-0000-000000000019', '40000000-0000-0000-0000-000000000010', 'Instalacao e teste de autonomia', 980.00, 2, 'Externo', NOW(), NULL),
-('50000000-0000-0000-0000-000000000020', '40000000-0000-0000-0000-000000000010', 'Configuracao de alertas do nobreak', 760.00, 1, 'Interno', NOW(), NULL),
-('50000000-0000-0000-0000-000000000021', '40000000-0000-0000-0000-000000000011', 'Configuracao da PDU gerenciavel', 690.00, 1, 'Interno', NOW(), NULL),
-('50000000-0000-0000-0000-000000000022', '40000000-0000-0000-0000-000000000011', 'Organizacao eletrica do rack', 840.00, 2, 'Externo', NOW(), NULL),
-('50000000-0000-0000-0000-000000000023', '40000000-0000-0000-0000-000000000012', 'Inventario e laudo tecnico legado', 620.00, 2, 'Interno', NOW(), NULL),
-('50000000-0000-0000-0000-000000000024', '40000000-0000-0000-0000-000000000012', 'Migracao assistida de servidor legado', 3600.00, 6, 'Externo', NOW(), NULL)
-ON DUPLICATE KEY UPDATE
-  `EquipmentId` = VALUES(`EquipmentId`),
-  `Description` = VALUES(`Description`),
-  `Price` = VALUES(`Price`),
-  `DeadlineDays` = VALUES(`DeadlineDays`),
-  `Type` = VALUES(`Type`),
-  `UpdatedAt` = NOW();
+  -- ---------------------------------------------------------------- Catálogo
+  INSERT INTO Manufacturers (Id, Name, Version, CreatedAt, UpdatedAt) VALUES
+  ('10000000-0000-0000-0000-000000000001', 'Dell Technologies', 1, now_utc, NULL),
+  ('10000000-0000-0000-0000-000000000002', 'HP Enterprise', 1, now_utc, NULL),
+  ('10000000-0000-0000-0000-000000000003', 'Lenovo', 1, now_utc, NULL),
+  ('10000000-0000-0000-0000-000000000004', 'Cisco', 1, now_utc, NULL),
+  ('10000000-0000-0000-0000-000000000005', 'APC Schneider', 1, now_utc, NULL)
+  ON DUPLICATE KEY UPDATE Name = VALUES(Name);
 
-UPDATE `Services`
-SET `BasePrice` = `Price`,
-    `FinancialPrice` = `Price`,
-    `CommercialPrice` = `Price`,
-    `CommercialWeight` = 100;
+  INSERT INTO CriticalAnalyses (Id, Title, Content, EngineerHours, TechnicianHours, Version, CreatedAt, UpdatedAt) VALUES
+  ('90000000-0000-0000-0000-000000000001', 'Infraestrutura de datacenter',
+   '<p>Verificar alimentação redundante, aterramento, espaço em rack e janela de manutenção.</p>', 8, 12, 1, now_utc, NULL),
+  ('90000000-0000-0000-0000-000000000002', 'Rede e conectividade',
+   '<p>Validar topologia, VLANs existentes, pontos de rede e requisitos de PoE.</p>', 6, 4, 1, now_utc, NULL),
+  ('90000000-0000-0000-0000-000000000003', 'Estações de trabalho',
+   '<p>Confirmar imagem padrão, licenças e política de segurança do cliente.</p>', 2, 3, 1, now_utc, NULL),
+  ('90000000-0000-0000-0000-000000000004', 'Energia e proteção elétrica',
+   '<p>Medir carga, autonomia necessária e condições do circuito dedicado.</p>', 3, 6, 1, now_utc, NULL)
+  ON DUPLICATE KEY UPDATE Title = VALUES(Title), Content = VALUES(Content),
+    EngineerHours = VALUES(EngineerHours), TechnicianHours = VALUES(TechnicianHours);
 
-INSERT INTO `Proposals` (`Id`, `CompanyId`, `Code`, `UserId`, `Status`, `TotalPrice`, `CreatedAt`, `UpdatedAt`) VALUES
-('60000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', 'v2026-0001-serv-crv', '20000000-0000-0000-0000-000000000001', 'Aprovada', 4050.00, DATE_SUB(NOW(), INTERVAL 5 MONTH), NOW()),
-('60000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000002', 'v2026-0002-serv-crv', '20000000-0000-0000-0000-000000000001', 'Emitida', 6000.00, DATE_SUB(NOW(), INTERVAL 4 MONTH), NULL),
-('60000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000003', 'v2026-0003-serv-crv', '20000000-0000-0000-0000-000000000001', 'Reprovada', 4550.00, DATE_SUB(NOW(), INTERVAL 4 MONTH), NOW()),
-('60000000-0000-0000-0000-000000000004', '30000000-0000-0000-0000-000000000004', 'v2026-0004-serv-crv', '20000000-0000-0000-0000-000000000001', 'Aprovada', 3900.00, DATE_SUB(NOW(), INTERVAL 3 MONTH), NOW()),
-('60000000-0000-0000-0000-000000000005', '30000000-0000-0000-0000-000000000005', 'v2026-0005-serv-crv', '20000000-0000-0000-0000-000000000001', 'Emitida', 3150.00, DATE_SUB(NOW(), INTERVAL 3 MONTH), NULL),
-('60000000-0000-0000-0000-000000000006', '30000000-0000-0000-0000-000000000001', 'v2026-0006-serv-crv', '20000000-0000-0000-0000-000000000001', 'Aprovada', 5500.00, DATE_SUB(NOW(), INTERVAL 2 MONTH), NOW()),
-('60000000-0000-0000-0000-000000000007', '30000000-0000-0000-0000-000000000002', 'v2026-0007-serv-crv', '20000000-0000-0000-0000-000000000001', 'Emitida', 2750.00, DATE_SUB(NOW(), INTERVAL 2 MONTH), NULL),
-('60000000-0000-0000-0000-000000000008', '30000000-0000-0000-0000-000000000003', 'v2026-0008-serv-crv', '20000000-0000-0000-0000-000000000001', 'Aprovada', 4500.00, DATE_SUB(NOW(), INTERVAL 1 MONTH), NOW()),
-('60000000-0000-0000-0000-000000000009', '30000000-0000-0000-0000-000000000004', 'v2026-0009-serv-crv', '20000000-0000-0000-0000-000000000001', 'Reprovada', 1740.00, DATE_SUB(NOW(), INTERVAL 1 MONTH), NOW()),
-('60000000-0000-0000-0000-000000000010', '30000000-0000-0000-0000-000000000005', 'v2026-0010-serv-crv', '20000000-0000-0000-0000-000000000001', 'Emitida', 1460.00, DATE_SUB(NOW(), INTERVAL 20 DAY), NULL),
-('60000000-0000-0000-0000-000000000011', '30000000-0000-0000-0000-000000000001', 'v2026-0011-serv-crv', '20000000-0000-0000-0000-000000000001', 'Aprovada', 5700.00, DATE_SUB(NOW(), INTERVAL 14 DAY), NOW()),
-('60000000-0000-0000-0000-000000000012', '30000000-0000-0000-0000-000000000002', 'v2026-0012-serv-crv', '20000000-0000-0000-0000-000000000001', 'Emitida', 2750.00, DATE_SUB(NOW(), INTERVAL 9 DAY), NULL),
-('60000000-0000-0000-0000-000000000013', '30000000-0000-0000-0000-000000000003', 'v2026-0013-serv-crv', '20000000-0000-0000-0000-000000000001', 'Aprovada', 1740.00, DATE_SUB(NOW(), INTERVAL 4 DAY), NOW()),
-('60000000-0000-0000-0000-000000000014', '30000000-0000-0000-0000-000000000004', 'v2026-0014-serv-crv', '20000000-0000-0000-0000-000000000001', 'Emitida', 4220.00, DATE_SUB(NOW(), INTERVAL 1 DAY), NULL)
-ON DUPLICATE KEY UPDATE
-  `CompanyId` = VALUES(`CompanyId`),
-  `Code` = VALUES(`Code`),
-  `UserId` = VALUES(`UserId`),
-  `Status` = VALUES(`Status`),
-  `TotalPrice` = VALUES(`TotalPrice`),
-  `UpdatedAt` = NOW();
+  INSERT INTO Equipments (Id, Name, ManufacturerId, Model, Requirement, Scope, CriticalAnalysisId, IsActive, Version, CreatedAt, UpdatedAt) VALUES
+  ('40000000-0000-0000-0000-000000000001', 'Servidor Rack PowerEdge', '10000000-0000-0000-0000-000000000001', 'R750xs', 'Rack 42U dedicado', '<p>Instalação, validação de RAID, firmware e entrega documentada.</p>', '90000000-0000-0000-0000-000000000001', 1, 1, now_utc, NULL),
+  ('40000000-0000-0000-0000-000000000002', 'Storage Corporativo', '10000000-0000-0000-0000-000000000001', 'PowerVault ME5024', 'Rede 10GbE', '<p>Provisionamento de volumes, pools e boas práticas de backup.</p>', '90000000-0000-0000-0000-000000000001', 1, 1, now_utc, NULL),
+  ('40000000-0000-0000-0000-000000000003', 'Servidor HPE ProLiant', '10000000-0000-0000-0000-000000000002', 'DL380 Gen11', 'Energia redundante', '<p>Preparação para virtualização e monitoramento básico.</p>', '90000000-0000-0000-0000-000000000001', 1, 1, now_utc, NULL),
+  ('40000000-0000-0000-0000-000000000004', 'Notebook Corporativo', '10000000-0000-0000-0000-000000000002', 'EliteBook 840 G10', 'Windows 11 Pro', '<p>Imagem padrão, criptografia, políticas e aplicativos base.</p>', '90000000-0000-0000-0000-000000000003', 1, 1, now_utc, NULL),
+  ('40000000-0000-0000-0000-000000000005', 'Workstation CAD', '10000000-0000-0000-0000-000000000003', 'ThinkStation P3', 'GPU dedicada', '<p>Drivers certificados e testes de desempenho.</p>', '90000000-0000-0000-0000-000000000003', 1, 1, now_utc, NULL),
+  ('40000000-0000-0000-0000-000000000006', 'Desktop Operacional', '10000000-0000-0000-0000-000000000003', 'ThinkCentre M90q', 'Rede cabeada', '<p>Domínio, antivírus e perfil de usuário.</p>', '90000000-0000-0000-0000-000000000003', 1, 1, now_utc, NULL),
+  ('40000000-0000-0000-0000-000000000007', 'Switch Core', '10000000-0000-0000-0000-000000000004', 'Catalyst 9500', 'Fibra disponível', '<p>VLANs, uplinks, STP e baseline de segurança.</p>', '90000000-0000-0000-0000-000000000002', 1, 1, now_utc, NULL),
+  ('40000000-0000-0000-0000-000000000008', 'Firewall de Borda', '10000000-0000-0000-0000-000000000004', 'Firepower 1120', 'Link dedicado', '<p>Políticas de borda, NAT, VPN e regras iniciais.</p>', '90000000-0000-0000-0000-000000000002', 1, 1, now_utc, NULL),
+  ('40000000-0000-0000-0000-000000000009', 'Access Point Wi-Fi 6', '10000000-0000-0000-0000-000000000004', 'Catalyst 9162I', 'PoE disponível', '<p>Site survey, SSIDs e segurança WPA2/WPA3.</p>', '90000000-0000-0000-0000-000000000002', 1, 1, now_utc, NULL),
+  ('40000000-0000-0000-0000-000000000010', 'Nobreak Rack', '10000000-0000-0000-0000-000000000005', 'Smart-UPS SRT 3000', 'Circuito dedicado', '<p>Instalação, autonomia estimada e teste de transferência.</p>', '90000000-0000-0000-0000-000000000004', 1, 1, now_utc, NULL),
+  ('40000000-0000-0000-0000-000000000011', 'PDU Gerenciável', '10000000-0000-0000-0000-000000000005', 'AP8941', 'Rack padrão', '<p>Rede, usuários e monitoramento de consumo.</p>', '90000000-0000-0000-0000-000000000004', 1, 1, now_utc, NULL),
+  ('40000000-0000-0000-0000-000000000012', 'Servidor Legado', '10000000-0000-0000-0000-000000000001', 'R640', 'Inventário prévio', '<p>Mantido para histórico e consultas.</p>', '90000000-0000-0000-0000-000000000001', 0, 1, now_utc, NULL)
+  ON DUPLICATE KEY UPDATE Name = VALUES(Name), ManufacturerId = VALUES(ManufacturerId), Model = VALUES(Model),
+    Requirement = VALUES(Requirement), Scope = VALUES(Scope), CriticalAnalysisId = VALUES(CriticalAnalysisId),
+    IsActive = VALUES(IsActive);
 
-UPDATE `Proposals`
-SET `ApprovedAt` = `UpdatedAt`
-WHERE `Status` = 'Aprovada';
+  -- Equipamentos com mais de uma tecnologia demonstram a escolha por item na proposta.
+  DELETE FROM EquipmentTechnologies WHERE Id LIKE 'a0000000-%';
+  INSERT INTO EquipmentTechnologies (Id, EquipmentId, Name, Description, CreatedAt, UpdatedAt) VALUES
+  ('a0000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'Rede 10GbE', '<p>Interfaces SFP+ 10 Gb.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000001', 'Rede 25GbE', '<p>Interfaces SFP28 25 Gb.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000003', '40000000-0000-0000-0000-000000000002', 'iSCSI', '<p>Acesso em bloco via iSCSI.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000004', '40000000-0000-0000-0000-000000000002', 'Fibre Channel', '<p>Acesso em bloco via FC 32 Gb.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000005', '40000000-0000-0000-0000-000000000003', 'Rede 10GbE', '<p>Interfaces SFP+ 10 Gb.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000006', '40000000-0000-0000-0000-000000000004', 'Wi-Fi 6E', '<p>Rede sem fio 6 GHz.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000007', '40000000-0000-0000-0000-000000000004', 'LTE', '<p>Modem 4G integrado.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000008', '40000000-0000-0000-0000-000000000005', 'GPU NVIDIA RTX', '<p>Placa de vídeo profissional.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000009', '40000000-0000-0000-0000-000000000006', 'Ethernet 1GbE', '<p>Rede cabeada padrão.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000010', '40000000-0000-0000-0000-000000000007', 'Ethernet 40GbE', '<p>Uplinks QSFP+.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000011', '40000000-0000-0000-0000-000000000007', 'PoE+', '<p>Alimentação de dispositivos pela rede.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000012', '40000000-0000-0000-0000-000000000008', 'VPN IPsec', '<p>Túneis site-to-site.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000013', '40000000-0000-0000-0000-000000000009', 'Wi-Fi 6', '<p>802.11ax 2,4 e 5 GHz.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000014', '40000000-0000-0000-0000-000000000009', 'Bluetooth LE', '<p>Rádio BLE para localização.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000015', '40000000-0000-0000-0000-000000000010', 'Online dupla conversão', '<p>Topologia online.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000016', '40000000-0000-0000-0000-000000000011', 'Monitoramento SNMP', '<p>Gerência via SNMP v3.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000017', '40000000-0000-0000-0000-000000000012', 'Rede 1GbE', '<p>Interfaces legadas.</p>', now_utc, NULL);
 
-INSERT INTO `ProposalSequences` (`Year`, `LastSequence`, `Version`) VALUES (YEAR(NOW()), 14, 0)
-ON DUPLICATE KEY UPDATE `LastSequence` = GREATEST(`LastSequence`, 14);
+  INSERT INTO Services (Id, EquipmentId, Description, Price, BasePrice, FinancialPrice, CommercialPrice, CommercialWeight, DeadlineDays, Type, Version, CreatedAt, UpdatedAt) VALUES
+  ('50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'Instalação física e cabeamento do servidor', 1850, 1850, 1850, 1850, 100, 3, 'Externo', 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000001', 'Configuração de RAID, BIOS e firmware', 2200, 2200, 2200, 2200, 100, 4, 'Interno', 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000003', '40000000-0000-0000-0000-000000000002', 'Provisionamento de storage e volumes', 3200, 3200, 3200, 3200, 100, 5, 'Interno', 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000004', '40000000-0000-0000-0000-000000000002', 'Integração de backup e snapshots', 2800, 2800, 2800, 2800, 100, 4, 'Externo', 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000005', '40000000-0000-0000-0000-000000000003', 'Preparação para virtualização', 2600, 2600, 2600, 2600, 100, 4, 'Interno', 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000006', '40000000-0000-0000-0000-000000000003', 'Instalação onsite HPE ProLiant', 1950, 1950, 1950, 1950, 100, 3, 'Externo', 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000007', '40000000-0000-0000-0000-000000000004', 'Imagem corporativa e políticas', 480, 480, 480, 480, 100, 2, 'Interno', 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000008', '40000000-0000-0000-0000-000000000004', 'Entrega assistida para usuários', 650, 650, 650, 650, 100, 2, 'Externo', 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000009', '40000000-0000-0000-0000-000000000005', 'Setup CAD e drivers certificados', 1350, 1350, 1350, 1350, 100, 3, 'Interno', 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000010', '40000000-0000-0000-0000-000000000005', 'Teste de desempenho gráfico', 900, 900, 900, 900, 100, 2, 'Interno', 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000011', '40000000-0000-0000-0000-000000000006', 'Configuração de domínio e perfil', 420, 420, 420, 420, 100, 1, 'Interno', 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000012', '40000000-0000-0000-0000-000000000006', 'Instalação em lote no cliente', 780, 780, 780, 780, 100, 2, 'Externo', 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000013', '40000000-0000-0000-0000-000000000007', 'Configuração de VLANs e trunks', 2400, 2400, 2400, 2400, 100, 4, 'Interno', 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000014', '40000000-0000-0000-0000-000000000007', 'Instalação em rack e certificação', 2100, 2100, 2100, 2100, 100, 3, 'Externo', 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000015', '40000000-0000-0000-0000-000000000008', 'Políticas de firewall e NAT', 3100, 3100, 3100, 3100, 100, 5, 'Interno', 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000016', '40000000-0000-0000-0000-000000000008', 'VPN site-to-site e acesso remoto', 2600, 2600, 2600, 2600, 100, 4, 'Interno', 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000017', '40000000-0000-0000-0000-000000000009', 'Site survey simplificado', 1500, 1500, 1500, 1500, 100, 3, 'Externo', 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000018', '40000000-0000-0000-0000-000000000009', 'Configuração de SSIDs e roaming', 1250, 1250, 1250, 1250, 100, 3, 'Interno', 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000019', '40000000-0000-0000-0000-000000000010', 'Instalação e teste de autonomia', 980, 980, 980, 980, 100, 2, 'Externo', 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000020', '40000000-0000-0000-0000-000000000010', 'Configuração de alertas do nobreak', 760, 760, 760, 760, 100, 1, 'Interno', 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000021', '40000000-0000-0000-0000-000000000011', 'Configuração da PDU gerenciável', 690, 690, 690, 690, 100, 1, 'Interno', 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000022', '40000000-0000-0000-0000-000000000011', 'Organização elétrica do rack', 840, 840, 840, 840, 100, 2, 'Externo', 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000023', '40000000-0000-0000-0000-000000000012', 'Inventário e laudo técnico legado', 620, 620, 620, 620, 100, 2, 'Interno', 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000024', '40000000-0000-0000-0000-000000000012', 'Migração assistida de servidor legado', 3600, 3600, 3600, 3600, 100, 6, 'Externo', 1, now_utc, NULL)
+  ON DUPLICATE KEY UPDATE EquipmentId = VALUES(EquipmentId), Description = VALUES(Description), Price = VALUES(Price),
+    BasePrice = VALUES(BasePrice), FinancialPrice = VALUES(FinancialPrice), CommercialPrice = VALUES(CommercialPrice),
+    CommercialWeight = VALUES(CommercialWeight), DeadlineDays = VALUES(DeadlineDays), Type = VALUES(Type);
 
-INSERT INTO `ProposalServices` (`Id`, `ProposalId`, `ServiceId`, `PriceAtTime`, `CreatedAt`, `UpdatedAt`) VALUES
-('70000000-0000-0000-0000-000000000001', '60000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001', 1850.00, DATE_SUB(NOW(), INTERVAL 5 MONTH), NULL),
-('70000000-0000-0000-0000-000000000002', '60000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000002', 2200.00, DATE_SUB(NOW(), INTERVAL 5 MONTH), NULL),
-('70000000-0000-0000-0000-000000000003', '60000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-000000000003', 3200.00, DATE_SUB(NOW(), INTERVAL 4 MONTH), NULL),
-('70000000-0000-0000-0000-000000000004', '60000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-000000000004', 2800.00, DATE_SUB(NOW(), INTERVAL 4 MONTH), NULL),
-('70000000-0000-0000-0000-000000000005', '60000000-0000-0000-0000-000000000003', '50000000-0000-0000-0000-000000000005', 2600.00, DATE_SUB(NOW(), INTERVAL 4 MONTH), NULL),
-('70000000-0000-0000-0000-000000000006', '60000000-0000-0000-0000-000000000003', '50000000-0000-0000-0000-000000000006', 1950.00, DATE_SUB(NOW(), INTERVAL 4 MONTH), NULL),
-('70000000-0000-0000-0000-000000000007', '60000000-0000-0000-0000-000000000004', '50000000-0000-0000-0000-000000000013', 2400.00, DATE_SUB(NOW(), INTERVAL 3 MONTH), NULL),
-('70000000-0000-0000-0000-000000000008', '60000000-0000-0000-0000-000000000004', '50000000-0000-0000-0000-000000000017', 1500.00, DATE_SUB(NOW(), INTERVAL 3 MONTH), NULL),
-('70000000-0000-0000-0000-000000000009', '60000000-0000-0000-0000-000000000005', '50000000-0000-0000-0000-000000000018', 1250.00, DATE_SUB(NOW(), INTERVAL 3 MONTH), NULL),
-('70000000-0000-0000-0000-000000000010', '60000000-0000-0000-0000-000000000005', '50000000-0000-0000-0000-000000000019', 980.00, DATE_SUB(NOW(), INTERVAL 3 MONTH), NULL),
-('70000000-0000-0000-0000-000000000011', '60000000-0000-0000-0000-000000000005', '50000000-0000-0000-0000-000000000020', 920.00, DATE_SUB(NOW(), INTERVAL 3 MONTH), NULL),
-('70000000-0000-0000-0000-000000000012', '60000000-0000-0000-0000-000000000006', '50000000-0000-0000-0000-000000000015', 3100.00, DATE_SUB(NOW(), INTERVAL 2 MONTH), NULL),
-('70000000-0000-0000-0000-000000000013', '60000000-0000-0000-0000-000000000006', '50000000-0000-0000-0000-000000000016', 2400.00, DATE_SUB(NOW(), INTERVAL 2 MONTH), NULL),
-('70000000-0000-0000-0000-000000000014', '60000000-0000-0000-0000-000000000007', '50000000-0000-0000-0000-000000000017', 1500.00, DATE_SUB(NOW(), INTERVAL 2 MONTH), NULL),
-('70000000-0000-0000-0000-000000000015', '60000000-0000-0000-0000-000000000007', '50000000-0000-0000-0000-000000000018', 1250.00, DATE_SUB(NOW(), INTERVAL 2 MONTH), NULL),
-('70000000-0000-0000-0000-000000000016', '60000000-0000-0000-0000-000000000008', '50000000-0000-0000-0000-000000000009', 1350.00, DATE_SUB(NOW(), INTERVAL 1 MONTH), NULL),
-('70000000-0000-0000-0000-000000000017', '60000000-0000-0000-0000-000000000008', '50000000-0000-0000-0000-000000000010', 900.00, DATE_SUB(NOW(), INTERVAL 1 MONTH), NULL),
-('70000000-0000-0000-0000-000000000018', '60000000-0000-0000-0000-000000000008', '50000000-0000-0000-0000-000000000014', 2250.00, DATE_SUB(NOW(), INTERVAL 1 MONTH), NULL),
-('70000000-0000-0000-0000-000000000019', '60000000-0000-0000-0000-000000000009', '50000000-0000-0000-0000-000000000019', 980.00, DATE_SUB(NOW(), INTERVAL 1 MONTH), NULL),
-('70000000-0000-0000-0000-000000000020', '60000000-0000-0000-0000-000000000009', '50000000-0000-0000-0000-000000000020', 760.00, DATE_SUB(NOW(), INTERVAL 1 MONTH), NULL),
-('70000000-0000-0000-0000-000000000021', '60000000-0000-0000-0000-000000000010', '50000000-0000-0000-0000-000000000021', 690.00, DATE_SUB(NOW(), INTERVAL 20 DAY), NULL),
-('70000000-0000-0000-0000-000000000022', '60000000-0000-0000-0000-000000000010', '50000000-0000-0000-0000-000000000022', 770.00, DATE_SUB(NOW(), INTERVAL 20 DAY), NULL),
-('70000000-0000-0000-0000-000000000023', '60000000-0000-0000-0000-000000000011', '50000000-0000-0000-0000-000000000015', 3100.00, DATE_SUB(NOW(), INTERVAL 14 DAY), NULL),
-('70000000-0000-0000-0000-000000000024', '60000000-0000-0000-0000-000000000011', '50000000-0000-0000-0000-000000000016', 2600.00, DATE_SUB(NOW(), INTERVAL 14 DAY), NULL),
-('70000000-0000-0000-0000-000000000025', '60000000-0000-0000-0000-000000000012', '50000000-0000-0000-0000-000000000017', 1500.00, DATE_SUB(NOW(), INTERVAL 9 DAY), NULL),
-('70000000-0000-0000-0000-000000000026', '60000000-0000-0000-0000-000000000012', '50000000-0000-0000-0000-000000000018', 1250.00, DATE_SUB(NOW(), INTERVAL 9 DAY), NULL),
-('70000000-0000-0000-0000-000000000027', '60000000-0000-0000-0000-000000000013', '50000000-0000-0000-0000-000000000019', 980.00, DATE_SUB(NOW(), INTERVAL 4 DAY), NULL),
-('70000000-0000-0000-0000-000000000028', '60000000-0000-0000-0000-000000000013', '50000000-0000-0000-0000-000000000020', 760.00, DATE_SUB(NOW(), INTERVAL 4 DAY), NULL),
-('70000000-0000-0000-0000-000000000029', '60000000-0000-0000-0000-000000000014', '50000000-0000-0000-0000-000000000001', 1850.00, DATE_SUB(NOW(), INTERVAL 1 DAY), NULL),
-('70000000-0000-0000-0000-000000000030', '60000000-0000-0000-0000-000000000014', '50000000-0000-0000-0000-000000000011', 420.00, DATE_SUB(NOW(), INTERVAL 1 DAY), NULL),
-('70000000-0000-0000-0000-000000000031', '60000000-0000-0000-0000-000000000014', '50000000-0000-0000-0000-000000000012', 780.00, DATE_SUB(NOW(), INTERVAL 1 DAY), NULL),
-('70000000-0000-0000-0000-000000000032', '60000000-0000-0000-0000-000000000014', '50000000-0000-0000-0000-000000000020', 1170.00, DATE_SUB(NOW(), INTERVAL 1 DAY), NULL)
-ON DUPLICATE KEY UPDATE
-  `ProposalId` = VALUES(`ProposalId`),
-  `ServiceId` = VALUES(`ServiceId`),
-  `PriceAtTime` = VALUES(`PriceAtTime`),
-  `UpdatedAt` = NOW();
+  DELETE FROM ServiceRoleHours WHERE Id LIKE 'b0000000-%';
+  INSERT INTO ServiceRoleHours (Id, ServiceId, Role, Hours, HourlyRate, CreatedAt, UpdatedAt) VALUES
+  ('b0000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000002', 'Engenheiro', 6, 180, now_utc, NULL),
+  ('b0000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-000000000002', 'Técnico', 8, 140, now_utc, NULL),
+  ('b0000000-0000-0000-0000-000000000003', '50000000-0000-0000-0000-000000000015', 'Engenheiro', 12, 180, now_utc, NULL),
+  ('b0000000-0000-0000-0000-000000000004', '50000000-0000-0000-0000-000000000015', 'Técnico', 6, 140, now_utc, NULL);
 
-UPDATE `ProposalServices` ps
-INNER JOIN `Services` s ON s.`Id` = ps.`ServiceId`
-SET ps.`BasePriceAtTime` = s.`BasePrice`,
-    ps.`FinancialPriceAtTime` = s.`FinancialPrice`,
-    ps.`CommercialPriceAtTime` = s.`CommercialPrice`,
-    ps.`CommercialWeightAtTime` = s.`CommercialWeight`;
+  -- ---------------------------------------------------------------- Clientes
+  INSERT INTO Companies (Id, Name, TradeName, Cnpj, StateRegistration, MunicipalRegistration, Email, Phone, Website, Segment,
+                         ZipCode, Street, Number, Complement, District, City, State, Address, Notes, Version, CreatedAt, UpdatedAt) VALUES
+  ('30000000-0000-0000-0000-000000000001', 'Atlas Energia Ltda', 'Atlas Energia', '12.345.678/0001-10', '110.042.490.114', '', 'contato@atlasenergia.com.br', '(11) 4002-1000', 'atlasenergia.com.br', 'Energia',
+   '01310-100', 'Av. Paulista', '1000', '12º andar', 'Bela Vista', 'São Paulo', 'SP', '', 'Cliente estratégico: prioridade em janelas noturnas.', 1, now_utc, NULL),
+  ('30000000-0000-0000-0000-000000000002', 'Norte Cloud Services S.A.', 'Norte Cloud', '23.456.789/0001-20', '', '', 'compras@nortecloud.com.br', '(21) 4002-2000', 'nortecloud.com.br', 'Tecnologia',
+   '20011-000', 'Rua da Assembleia', '88', '', 'Centro', 'Rio de Janeiro', 'RJ', '', '', 1, now_utc, NULL),
+  ('30000000-0000-0000-0000-000000000003', 'Logix Transportes Ltda', 'Logix', '34.567.890/0001-30', '062.307.904.0081', '', 'ti@logix.com.br', '(31) 4002-3000', 'logix.com.br', 'Logística',
+   '30130-000', 'Av. Amazonas', '2300', '', 'Centro', 'Belo Horizonte', 'MG', '', '', 1, now_utc, NULL),
+  ('30000000-0000-0000-0000-000000000004', 'Hospital Viva Mais S.A.', 'Hospital Viva Mais', '45.678.901/0001-40', '', '1.234.567', 'engenharia@vivamais.com.br', '(41) 4002-4000', 'vivamais.com.br', 'Saúde',
+   '80020-310', 'Rua XV de Novembro', '650', '', 'Centro', 'Curitiba', 'PR', '', 'Acesso às áreas técnicas exige agendamento com 48 h.', 1, now_utc, NULL),
+  ('30000000-0000-0000-0000-000000000005', 'Mercurio Retail Group Ltda', 'Mercurio', '56.789.012/0001-50', '096/3150843', '', 'operacoes@mercurioretail.com.br', '(51) 4002-5000', 'mercurioretail.com.br', 'Varejo',
+   '90160-093', 'Av. Ipiranga', '1555', 'Bloco B', 'Azenha', 'Porto Alegre', 'RS', '', '', 1, now_utc, NULL)
+  ON DUPLICATE KEY UPDATE Name = VALUES(Name), TradeName = VALUES(TradeName), StateRegistration = VALUES(StateRegistration),
+    MunicipalRegistration = VALUES(MunicipalRegistration), Email = VALUES(Email), Phone = VALUES(Phone), Website = VALUES(Website),
+    Segment = VALUES(Segment), ZipCode = VALUES(ZipCode), Street = VALUES(Street), Number = VALUES(Number),
+    Complement = VALUES(Complement), District = VALUES(District), City = VALUES(City), State = VALUES(State), Notes = VALUES(Notes);
 
-COMMIT;
+  INSERT INTO Contacts (Id, CompanyId, Name, Email, Phone, Role, CreatedAt, UpdatedAt) VALUES
+  ('80000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', 'Marina Costa', 'marina.costa@atlasenergia.com.br', '(11) 98100-1001', 'Compras', now_utc, NULL),
+  ('80000000-0000-0000-0000-000000000006', '30000000-0000-0000-0000-000000000001', 'Rafael Lima', 'rafael.lima@atlasenergia.com.br', '(11) 98100-1002', 'Infraestrutura', DATE_ADD(now_utc, INTERVAL 1 SECOND), NULL),
+  ('80000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000002', 'Paulo Nogueira', 'paulo@nortecloud.com.br', '(21) 98200-2001', 'TI', now_utc, NULL),
+  ('80000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000003', 'Juliana Prado', 'juliana@logix.com.br', '(31) 98300-3001', 'Infraestrutura', now_utc, NULL),
+  ('80000000-0000-0000-0000-000000000004', '30000000-0000-0000-0000-000000000004', 'Carlos Menezes', 'carlos@vivamais.com.br', '(41) 98400-4001', 'Engenharia clínica', now_utc, NULL),
+  ('80000000-0000-0000-0000-000000000005', '30000000-0000-0000-0000-000000000005', 'Fernanda Rocha', 'fernanda@mercurioretail.com.br', '(51) 98500-5001', 'Operações', now_utc, NULL)
+  ON DUPLICATE KEY UPDATE Name = VALUES(Name), Email = VALUES(Email), Phone = VALUES(Phone), Role = VALUES(Role);
+
+  -- ---------------------------------------------------------------- Propostas
+  -- Plano: cabeçalho (cliente, status, etapa, idade) e itens (equipamento, tecnologia,
+  -- quantidades, serviços). O restante é montado a partir do catálogo, como a API faz.
+  DROP TEMPORARY TABLE IF EXISTS SeedProposal;
+  DROP TEMPORARY TABLE IF EXISTS SeedItem;
+  DROP TEMPORARY TABLE IF EXISTS SeedItemService;
+
+  CREATE TEMPORARY TABLE SeedProposal (
+    Id CHAR(36) PRIMARY KEY, Seq INT, CompanyId CHAR(36), Status VARCHAR(20), Stage VARCHAR(30),
+    DaysAgo INT, DecisionAfterDays INT, Notes TEXT
+  );
+  CREATE TEMPORARY TABLE SeedItem (
+    Id CHAR(36) PRIMARY KEY, ProposalId CHAR(36), Ord INT, EquipmentId CHAR(36), TechnologyId CHAR(36),
+    EquipmentQuantity INT, SampleQuantity INT
+  );
+  CREATE TEMPORARY TABLE SeedItemService (ItemId CHAR(36), ServiceId CHAR(36));
+
+  INSERT INTO SeedProposal VALUES
+  ('60000000-0000-0000-0000-000000000001',  1, '30000000-0000-0000-0000-000000000001', 'Aprovada',  'Concluida',         150, 6,  ''),
+  ('60000000-0000-0000-0000-000000000002',  2, '30000000-0000-0000-0000-000000000002', 'Emitida',   'AguardandoCliente', 120, NULL, 'Aguardando aprovação do orçamento anual.'),
+  ('60000000-0000-0000-0000-000000000003',  3, '30000000-0000-0000-0000-000000000003', 'Reprovada', 'EmAnalise',         118, 10, ''),
+  ('60000000-0000-0000-0000-000000000004',  4, '30000000-0000-0000-0000-000000000004', 'Aprovada',  'EmExecucao',         95, 5,  'Executar fora do horário de atendimento.'),
+  ('60000000-0000-0000-0000-000000000005',  5, '30000000-0000-0000-0000-000000000005', 'Emitida',   'EmAnalise',          88, NULL, ''),
+  ('60000000-0000-0000-0000-000000000006',  6, '30000000-0000-0000-0000-000000000001', 'Aprovada',  'Concluida',          62, 3,  ''),
+  ('60000000-0000-0000-0000-000000000007',  7, '30000000-0000-0000-0000-000000000002', 'Emitida',   'AguardandoCliente',  58, NULL, ''),
+  ('60000000-0000-0000-0000-000000000008',  8, '30000000-0000-0000-0000-000000000003', 'Aprovada',  'EmExecucao',         33, 4,  ''),
+  ('60000000-0000-0000-0000-000000000009',  9, '30000000-0000-0000-0000-000000000004', 'Reprovada', 'EmAnalise',          30, 7,  ''),
+  ('60000000-0000-0000-0000-000000000010', 10, '30000000-0000-0000-0000-000000000005', 'Emitida',   'EmAnalise',          20, NULL, ''),
+  ('60000000-0000-0000-0000-000000000011', 11, '30000000-0000-0000-0000-000000000001', 'Aprovada',  'EmAnalise',          14, 2,  ''),
+  ('60000000-0000-0000-0000-000000000012', 12, '30000000-0000-0000-0000-000000000002', 'Emitida',   'EmAnalise',           9, NULL, ''),
+  ('60000000-0000-0000-0000-000000000013', 13, '30000000-0000-0000-0000-000000000003', 'Aprovada',  'EmExecucao',          6, 1,  ''),
+  ('60000000-0000-0000-0000-000000000014', 14, '30000000-0000-0000-0000-000000000004', 'Emitida',   'EmAnalise',           1, NULL, 'Proposta inclui o mesmo access point em duas tecnologias.');
+
+  INSERT INTO SeedItem VALUES
+  ('c0000000-0000-0000-0000-000000000001', '60000000-0000-0000-0000-000000000001', 0, '40000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', 2, 0),
+  ('c0000000-0000-0000-0000-000000000002', '60000000-0000-0000-0000-000000000002', 0, '40000000-0000-0000-0000-000000000002', 'a0000000-0000-0000-0000-000000000004', 1, 1),
+  ('c0000000-0000-0000-0000-000000000003', '60000000-0000-0000-0000-000000000003', 0, '40000000-0000-0000-0000-000000000003', 'a0000000-0000-0000-0000-000000000005', 3, 0),
+  ('c0000000-0000-0000-0000-000000000004', '60000000-0000-0000-0000-000000000004', 0, '40000000-0000-0000-0000-000000000007', 'a0000000-0000-0000-0000-000000000010', 2, 0),
+  ('c0000000-0000-0000-0000-000000000005', '60000000-0000-0000-0000-000000000004', 1, '40000000-0000-0000-0000-000000000009', 'a0000000-0000-0000-0000-000000000013', 12, 2),
+  ('c0000000-0000-0000-0000-000000000006', '60000000-0000-0000-0000-000000000005', 0, '40000000-0000-0000-0000-000000000009', 'a0000000-0000-0000-0000-000000000013', 8, 1),
+  ('c0000000-0000-0000-0000-000000000007', '60000000-0000-0000-0000-000000000005', 1, '40000000-0000-0000-0000-000000000010', 'a0000000-0000-0000-0000-000000000015', 2, 0),
+  ('c0000000-0000-0000-0000-000000000008', '60000000-0000-0000-0000-000000000006', 0, '40000000-0000-0000-0000-000000000008', 'a0000000-0000-0000-0000-000000000012', 1, 0),
+  ('c0000000-0000-0000-0000-000000000009', '60000000-0000-0000-0000-000000000007', 0, '40000000-0000-0000-0000-000000000009', 'a0000000-0000-0000-0000-000000000013', 20, 2),
+  ('c0000000-0000-0000-0000-000000000010', '60000000-0000-0000-0000-000000000008', 0, '40000000-0000-0000-0000-000000000005', 'a0000000-0000-0000-0000-000000000008', 6, 1),
+  ('c0000000-0000-0000-0000-000000000011', '60000000-0000-0000-0000-000000000008', 1, '40000000-0000-0000-0000-000000000007', 'a0000000-0000-0000-0000-000000000011', 1, 0),
+  ('c0000000-0000-0000-0000-000000000012', '60000000-0000-0000-0000-000000000009', 0, '40000000-0000-0000-0000-000000000010', 'a0000000-0000-0000-0000-000000000015', 1, 0),
+  ('c0000000-0000-0000-0000-000000000013', '60000000-0000-0000-0000-000000000010', 0, '40000000-0000-0000-0000-000000000011', 'a0000000-0000-0000-0000-000000000016', 4, 0),
+  ('c0000000-0000-0000-0000-000000000014', '60000000-0000-0000-0000-000000000011', 0, '40000000-0000-0000-0000-000000000008', 'a0000000-0000-0000-0000-000000000012', 2, 0),
+  ('c0000000-0000-0000-0000-000000000015', '60000000-0000-0000-0000-000000000012', 0, '40000000-0000-0000-0000-000000000004', 'a0000000-0000-0000-0000-000000000006', 150, 3),
+  ('c0000000-0000-0000-0000-000000000016', '60000000-0000-0000-0000-000000000013', 0, '40000000-0000-0000-0000-000000000010', 'a0000000-0000-0000-0000-000000000015', 3, 0),
+  ('c0000000-0000-0000-0000-000000000017', '60000000-0000-0000-0000-000000000014', 0, '40000000-0000-0000-0000-000000000009', 'a0000000-0000-0000-0000-000000000013', 10, 1),
+  ('c0000000-0000-0000-0000-000000000018', '60000000-0000-0000-0000-000000000014', 1, '40000000-0000-0000-0000-000000000009', 'a0000000-0000-0000-0000-000000000014', 10, 1),
+  ('c0000000-0000-0000-0000-000000000019', '60000000-0000-0000-0000-000000000014', 2, '40000000-0000-0000-0000-000000000006', 'a0000000-0000-0000-0000-000000000009', 25, 0);
+
+  INSERT INTO SeedItemService VALUES
+  ('c0000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001'),
+  ('c0000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000002'),
+  ('c0000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-000000000003'),
+  ('c0000000-0000-0000-0000-000000000002', '50000000-0000-0000-0000-000000000004'),
+  ('c0000000-0000-0000-0000-000000000003', '50000000-0000-0000-0000-000000000005'),
+  ('c0000000-0000-0000-0000-000000000003', '50000000-0000-0000-0000-000000000006'),
+  ('c0000000-0000-0000-0000-000000000004', '50000000-0000-0000-0000-000000000013'),
+  ('c0000000-0000-0000-0000-000000000004', '50000000-0000-0000-0000-000000000014'),
+  ('c0000000-0000-0000-0000-000000000005', '50000000-0000-0000-0000-000000000017'),
+  ('c0000000-0000-0000-0000-000000000005', '50000000-0000-0000-0000-000000000018'),
+  ('c0000000-0000-0000-0000-000000000006', '50000000-0000-0000-0000-000000000018'),
+  ('c0000000-0000-0000-0000-000000000007', '50000000-0000-0000-0000-000000000019'),
+  ('c0000000-0000-0000-0000-000000000007', '50000000-0000-0000-0000-000000000020'),
+  ('c0000000-0000-0000-0000-000000000008', '50000000-0000-0000-0000-000000000015'),
+  ('c0000000-0000-0000-0000-000000000008', '50000000-0000-0000-0000-000000000016'),
+  ('c0000000-0000-0000-0000-000000000009', '50000000-0000-0000-0000-000000000017'),
+  ('c0000000-0000-0000-0000-000000000009', '50000000-0000-0000-0000-000000000018'),
+  ('c0000000-0000-0000-0000-000000000010', '50000000-0000-0000-0000-000000000009'),
+  ('c0000000-0000-0000-0000-000000000010', '50000000-0000-0000-0000-000000000010'),
+  ('c0000000-0000-0000-0000-000000000011', '50000000-0000-0000-0000-000000000014'),
+  ('c0000000-0000-0000-0000-000000000012', '50000000-0000-0000-0000-000000000019'),
+  ('c0000000-0000-0000-0000-000000000012', '50000000-0000-0000-0000-000000000020'),
+  ('c0000000-0000-0000-0000-000000000013', '50000000-0000-0000-0000-000000000021'),
+  ('c0000000-0000-0000-0000-000000000013', '50000000-0000-0000-0000-000000000022'),
+  ('c0000000-0000-0000-0000-000000000014', '50000000-0000-0000-0000-000000000015'),
+  ('c0000000-0000-0000-0000-000000000015', '50000000-0000-0000-0000-000000000007'),
+  ('c0000000-0000-0000-0000-000000000015', '50000000-0000-0000-0000-000000000008'),
+  ('c0000000-0000-0000-0000-000000000016', '50000000-0000-0000-0000-000000000019'),
+  ('c0000000-0000-0000-0000-000000000017', '50000000-0000-0000-0000-000000000017'),
+  ('c0000000-0000-0000-0000-000000000018', '50000000-0000-0000-0000-000000000018'),
+  ('c0000000-0000-0000-0000-000000000019', '50000000-0000-0000-0000-000000000011'),
+  ('c0000000-0000-0000-0000-000000000019', '50000000-0000-0000-0000-000000000012');
+
+  -- Cabeçalho com cópia congelada do cliente e do contato principal.
+  INSERT INTO Proposals (
+    Id, CompanyId, UserId, Code, Revision, Status, Stage, TotalPrice, Notes, RevisionReason,
+    ClientName, ClientTradeName, ClientCnpj, ClientStateRegistration, ClientMunicipalRegistration,
+    ClientEmail, ClientPhone, ClientFullAddress, ClientCity, ClientState, ClientVersion,
+    ContactId, ContactName, ContactEmail, ContactPhone, ContactRole,
+    TotalEquipmentQuantity, TotalSampleQuantity, MaxDeadlineDays, CreatedAt, UpdatedAt)
+  SELECT
+    sp.Id, c.Id, owner_id,
+    CONCAT('v', YEAR(now_utc), '-', LPAD(sp.Seq, 4, '0'), '-serv-crv'), 0, sp.Status, sp.Stage, 0, sp.Notes, '',
+    c.Name, c.TradeName, c.Cnpj, c.StateRegistration, c.MunicipalRegistration,
+    c.Email, c.Phone,
+    CONCAT_WS(' - ', CONCAT_WS(', ', c.Street, c.Number, NULLIF(c.Complement, '')), c.District,
+              CONCAT(c.City, '/', c.State), CONCAT('CEP ', c.ZipCode)),
+    c.City, c.State, c.Version,
+    ct.Id, ct.Name, ct.Email, ct.Phone, ct.Role,
+    0, 0, 0,
+    DATE_SUB(now_utc, INTERVAL sp.DaysAgo DAY), NULL
+  FROM SeedProposal sp
+  JOIN Companies c ON c.Id = sp.CompanyId
+  LEFT JOIN (
+    SELECT x.*, ROW_NUMBER() OVER (PARTITION BY x.CompanyId ORDER BY x.CreatedAt) AS rn FROM Contacts x
+  ) ct ON ct.CompanyId = c.Id AND ct.rn = 1;
+
+  -- Itens com cópia congelada do equipamento, tecnologia e análise crítica.
+  INSERT INTO ProposalItems (
+    Id, ProposalId, `Order`, EquipmentId, EquipmentVersion, EquipmentName, EquipmentModelName,
+    ManufacturerId, ManufacturerName, Requirement, Scope, TechnologyId, TechnologyName, TechnologyDescription,
+    CriticalAnalysisId, CriticalAnalysisVersion, CriticalAnalysisTitle, CriticalAnalysisContent,
+    EngineerHours, TechnicianHours, EquipmentQuantity, SampleQuantity, Subtotal, CreatedAt, UpdatedAt)
+  SELECT
+    si.Id, si.ProposalId, si.Ord, e.Id, e.Version, e.Name, e.Model,
+    m.Id, m.Name, e.Requirement, COALESCE(e.Scope, ''), t.Id, t.Name, t.Description,
+    ca.Id, ca.Version, ca.Title, ca.Content,
+    ca.EngineerHours, ca.TechnicianHours, si.EquipmentQuantity, si.SampleQuantity, 0, p.CreatedAt, NULL
+  FROM SeedItem si
+  JOIN Proposals p ON p.Id = si.ProposalId
+  JOIN Equipments e ON e.Id = si.EquipmentId
+  JOIN Manufacturers m ON m.Id = e.ManufacturerId
+  JOIN CriticalAnalyses ca ON ca.Id = e.CriticalAnalysisId
+  JOIN EquipmentTechnologies t ON t.Id = si.TechnologyId;
+
+  -- Serviços congelados: preço unitário × quantidade de equipamentos.
+  INSERT INTO ProposalServices (
+    Id, ProposalId, ProposalItemId, ServiceId, ServiceVersion, Description, Type, DeadlineDays,
+    PriceAtTime, BasePriceAtTime, FinancialPriceAtTime, CommercialPriceAtTime, CommercialWeightAtTime,
+    Quantity, LineTotal, RoleHoursJson, CreatedAt, UpdatedAt)
+  SELECT
+    UUID(), i.ProposalId, i.Id, s.Id, s.Version, s.Description, s.Type, s.DeadlineDays,
+    s.Price, s.BasePrice, s.FinancialPrice, s.CommercialPrice, s.CommercialWeight,
+    i.EquipmentQuantity, ROUND(s.Price * i.EquipmentQuantity, 2),
+    COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT('Role', r.Role, 'Hours', r.Hours, 'HourlyRate', r.HourlyRate,
+                                               'BasePrice', ROUND(r.Hours * r.HourlyRate, 2)))
+              FROM ServiceRoleHours r WHERE r.ServiceId = s.Id), JSON_ARRAY()),
+    i.CreatedAt, NULL
+  FROM SeedItemService sis
+  JOIN ProposalItems i ON i.Id = sis.ItemId
+  JOIN Services s ON s.Id = sis.ServiceId;
+
+  -- Totais, prazos e datas de decisão.
+  UPDATE ProposalItems i
+  SET i.Subtotal = (SELECT COALESCE(SUM(ps.LineTotal), 0) FROM ProposalServices ps WHERE ps.ProposalItemId = i.Id)
+  WHERE i.ProposalId LIKE '60000000-%';
+
+  UPDATE Proposals p
+  JOIN SeedProposal sp ON sp.Id = p.Id
+  SET p.TotalPrice = (SELECT COALESCE(SUM(i.Subtotal), 0) FROM ProposalItems i WHERE i.ProposalId = p.Id),
+      p.TotalEquipmentQuantity = (SELECT COALESCE(SUM(i.EquipmentQuantity), 0) FROM ProposalItems i WHERE i.ProposalId = p.Id),
+      p.TotalSampleQuantity = (SELECT COALESCE(SUM(i.SampleQuantity), 0) FROM ProposalItems i WHERE i.ProposalId = p.Id),
+      p.MaxDeadlineDays = (SELECT COALESCE(MAX(ps.DeadlineDays), 0) FROM ProposalServices ps WHERE ps.ProposalId = p.Id),
+      p.DecidedAt = IF(sp.DecisionAfterDays IS NULL, NULL, DATE_ADD(p.CreatedAt, INTERVAL sp.DecisionAfterDays DAY)),
+      p.ApprovedAt = IF(sp.Status = 'Aprovada', DATE_ADD(p.CreatedAt, INTERVAL sp.DecisionAfterDays DAY), NULL),
+      p.UpdatedAt = IF(sp.DecisionAfterDays IS NULL, NULL, DATE_ADD(p.CreatedAt, INTERVAL sp.DecisionAfterDays DAY));
+
+  UPDATE Proposals p
+  SET p.ExpectedDeliveryAt = DATE_ADD(p.ApprovedAt, INTERVAL p.MaxDeadlineDays DAY)
+  WHERE p.Id LIKE '60000000-%' AND p.ApprovedAt IS NOT NULL;
+
+  -- Linha do tempo: criação, decisão e etapa atual.
+  INSERT INTO ProposalEvents (Id, ProposalId, Type, FromValue, ToValue, UserId, UserName, CreatedAt, UpdatedAt)
+  SELECT UUID(), p.Id, 'Created', NULL, CONCAT(p.Code, ' Rev.00'), owner_id, u.Name, p.CreatedAt, NULL
+  FROM Proposals p JOIN Users u ON u.Id = owner_id
+  WHERE p.Id LIKE '60000000-%';
+
+  INSERT INTO ProposalEvents (Id, ProposalId, Type, FromValue, ToValue, UserId, UserName, CreatedAt, UpdatedAt)
+  SELECT UUID(), p.Id, 'StatusChanged', '1', IF(p.Status = 'Aprovada', '2', '3'), NULL,
+         CONCAT('Cliente (', p.ContactName, ')'), p.DecidedAt, NULL
+  FROM Proposals p
+  WHERE p.Id LIKE '60000000-%' AND p.DecidedAt IS NOT NULL;
+
+  INSERT INTO ProposalEvents (Id, ProposalId, Type, FromValue, ToValue, UserId, UserName, CreatedAt, UpdatedAt)
+  SELECT UUID(), p.Id, 'StageChanged', '1',
+         CASE p.Stage WHEN 'AguardandoCliente' THEN '2' WHEN 'EmExecucao' THEN '3' WHEN 'Concluida' THEN '4' END,
+         owner_id, u.Name, DATE_ADD(COALESCE(p.DecidedAt, p.CreatedAt), INTERVAL 1 DAY), NULL
+  FROM Proposals p JOIN Users u ON u.Id = owner_id
+  WHERE p.Id LIKE '60000000-%' AND p.Stage <> 'EmAnalise';
+
+  -- Próximos códigos gerados pela API continuam a sequência.
+  INSERT INTO ProposalSequences (Year, LastSequence, Version) VALUES (YEAR(now_utc), 14, 0)
+  ON DUPLICATE KEY UPDATE LastSequence = GREATEST(LastSequence, 14);
+
+  COMMIT;
+
+  DROP TEMPORARY TABLE IF EXISTS SeedProposal;
+  DROP TEMPORARY TABLE IF EXISTS SeedItem;
+  DROP TEMPORARY TABLE IF EXISTS SeedItemService;
+END //
+
+DELIMITER ;
+
+CALL SeedDemoData();
+DROP PROCEDURE IF EXISTS SeedDemoData;

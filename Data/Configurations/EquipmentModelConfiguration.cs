@@ -24,9 +24,14 @@ public class EquipmentModelConfiguration : IEntityTypeConfiguration<EquipmentMod
             .IsRequired()
             .HasMaxLength(120);
 
-        builder.Property(x => x.Technology)
+        builder.Property(x => x.Version)
             .IsRequired()
-            .HasColumnType("longtext");
+            .HasDefaultValue(1);
+
+        builder.HasMany(x => x.Technologies)
+            .WithOne(x => x.Equipment)
+            .HasForeignKey(x => x.EquipmentId)
+            .OnDelete(DeleteBehavior.Cascade);
 
         builder.Property(x => x.Requirement)
             .IsRequired()

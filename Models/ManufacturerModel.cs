@@ -1,8 +1,9 @@
 namespace Models;
 
-public class ManufacturerModel : BaseModel
+public class ManufacturerModel : BaseModel, IVersionedEntity
 {
     public string Name { get; private set; } = string.Empty;
+    public int Version { get; private set; } = 1;
 
     public ICollection<EquipmentModel> Equipments { get; private set; } = new List<EquipmentModel>();
 
@@ -20,6 +21,10 @@ public class ManufacturerModel : BaseModel
         SetName(name);
         Touch();
     }
+
+    public void IncrementVersion() => Version++;
+
+    public object BuildVersionSnapshot() => new { Id, Version, Name };
 
     private void SetName(string name)
     {

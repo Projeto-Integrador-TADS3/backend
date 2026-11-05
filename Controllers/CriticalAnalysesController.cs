@@ -28,12 +28,7 @@ public class CriticalAnalysesController : ControllerBase
             .OrderBy(x => x.Title)
             .ToListAsync();
 
-        var dtos = items.Select(x => new CriticalAnalysisDto
-        {
-            Id = x.Id,
-            Title = x.Title,
-            Content = x.Content
-        });
+        var dtos = items.Select(x => ToDto(x));
 
         return Ok(dtos);
     }
@@ -46,12 +41,7 @@ public class CriticalAnalysesController : ControllerBase
         var entity = await _context.CriticalAnalyses.FindAsync(id);
         if (entity == null) return NotFound(new { message = "Análise crítica não encontrada" });
 
-        return Ok(new CriticalAnalysisDto
-        {
-            Id = entity.Id,
-            Title = entity.Title,
-            Content = entity.Content
-        });
+        return Ok(ToDto(entity));
     }
 
     [HttpPost]
@@ -70,16 +60,11 @@ public class CriticalAnalysesController : ControllerBase
 
         try
         {
-            var entity = new CriticalAnalysisModel(req.Title, req.Content);
+            var entity = new CriticalAnalysisModel(req.Title, req.Content, req.EngineerHours, req.TechnicianHours);
             _context.CriticalAnalyses.Add(entity);
             await _context.SaveChangesAsync();
 
-            var dto = new CriticalAnalysisDto
-            {
-                Id = entity.Id,
-                Title = entity.Title,
-                Content = entity.Content
-            };
+            var dto = ToDto(entity);
 
             return CreatedAtAction(nameof(GetById), new { id = dto.Id }, dto);
         }
@@ -110,15 +95,10 @@ public class CriticalAnalysesController : ControllerBase
 
         try
         {
-            entity.UpdateDetails(req.Title, req.Content);
+            entity.UpdateDetails(req.Title, req.Content, req.EngineerHours, req.TechnicianHours);
             await _context.SaveChangesAsync();
 
-            return Ok(new CriticalAnalysisDto
-            {
-                Id = entity.Id,
-                Title = entity.Title,
-                Content = entity.Content
-            });
+            return Ok(ToDto(entity));
         }
         catch (ArgumentException ex)
         {
@@ -148,4 +128,16 @@ public class CriticalAnalysesController : ControllerBase
         await _context.SaveChangesAsync();
         return NoContent();
     }
+
+    private static CriticalAnalysisDto ToDto(CriticalAnalysisModel x) => new()
+    {
+        Id = x.Id,
+        Title = x.Title,
+        Content = x.Content,
+        EngineerHours = x.EngineerHours,
+        TechnicianHours = x.TechnicianHours,
+        Version = x.Version,
+        CreatedAt = x.CreatedAt,
+        UpdatedAt = x.UpdatedAt
+    };
 }
