@@ -20,4 +20,12 @@ public static class ProposalLabels
         ProposalStage.Concluida => "Concluída",
         _ => stage.ToString()
     };
+
+    public static string Deliverable(DeliverableType deliverable) => deliverable switch
+    {
+        DeliverableType.CertificadoCalibracao => "Certificado de calibração",
+        DeliverableType.CertificadoEnsaio => "Certificado de ensaio",
+        DeliverableType.SeloAnatel => "Selo Anatel",
+        _ => deliverable.ToString()
+    };
 }

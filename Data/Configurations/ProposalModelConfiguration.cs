@@ -61,6 +61,49 @@ public class ProposalModelConfiguration : IEntityTypeConfiguration<ProposalModel
 
         builder.Ignore(x => x.IsCurrentRevision);
         builder.Ignore(x => x.DisplayCode);
+        builder.Ignore(x => x.Deliverables);
+        builder.Ignore(x => x.CertificationBody);
+        builder.Ignore(x => x.ResponseDays);
+
+        builder.Property(x => x.LaboratoryId).IsRequired(false);
+        builder.Property(x => x.LaboratoryName).IsRequired().HasMaxLength(120).HasDefaultValue(string.Empty);
+        builder.HasOne<LaboratoryModel>()
+            .WithMany()
+            .HasForeignKey(x => x.LaboratoryId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Property(x => x.RequestedAt).IsRequired(false);
+        builder.Property(x => x.OriginalIssuedAt).IsRequired();
+        builder.Property(x => x.Language).IsRequired().HasConversion<string>().HasMaxLength(20)
+            .HasDefaultValue(Models.Enums.ProposalLanguage.Portugues);
+        builder.Property(x => x.ResultLanguage).IsRequired().HasConversion<string>().HasMaxLength(20)
+            .HasDefaultValue(Models.Enums.ProposalLanguage.Portugues);
+
+        builder.Property(x => x.CertificationBodyId).IsRequired(false);
+        builder.HasOne<CertificationBodyModel>()
+            .WithMany()
+            .HasForeignKey(x => x.CertificationBodyId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.Property(x => x.CertificationBodyName).IsRequired().HasMaxLength(120).HasDefaultValue(string.Empty);
+        builder.Property(x => x.CertificationBodyKind).IsRequired(false).HasConversion<string>().HasMaxLength(20);
+        builder.Property(x => x.CertificationBodyContactName).IsRequired().HasMaxLength(120).HasDefaultValue(string.Empty);
+        builder.Property(x => x.CertificationBodyContactEmail).IsRequired().HasMaxLength(180).HasDefaultValue(string.Empty);
+        builder.Property(x => x.CertificationBodyContactPhone).IsRequired().HasMaxLength(30).HasDefaultValue(string.Empty);
+        builder.Property(x => x.CertificationBodyReference).IsRequired().HasMaxLength(200).HasDefaultValue(string.Empty);
+
+        builder.Property(x => x.DeliverableCodes).IsRequired().HasMaxLength(40).HasDefaultValue(string.Empty);
+
+        builder.Property(x => x.InternalValue).IsRequired().HasPrecision(18, 2).HasDefaultValue(0m);
+        builder.Property(x => x.SubcontractedValue).IsRequired().HasPrecision(18, 2).HasDefaultValue(0m);
+        builder.Property(x => x.DiscountType).IsRequired().HasConversion<string>().HasMaxLength(20)
+            .HasDefaultValue(Models.Enums.DiscountType.Percentual);
+        builder.Property(x => x.DiscountValue).IsRequired().HasPrecision(18, 2).HasDefaultValue(0m);
+        builder.Property(x => x.DiscountAmount).IsRequired().HasPrecision(18, 2).HasDefaultValue(0m);
+        builder.Property(x => x.FinalPrice).IsRequired().HasPrecision(18, 2).HasDefaultValue(0m);
+        builder.Property(x => x.PaymentMethod).IsRequired(false).HasConversion<string>().HasMaxLength(30);
+        builder.Property(x => x.Installments).IsRequired(false);
+        builder.Property(x => x.PaymentNotes).IsRequired().HasMaxLength(300).HasDefaultValue(string.Empty);
+        builder.Property(x => x.PaymentTermsText).IsRequired().HasMaxLength(700).HasDefaultValue(string.Empty);
 
         builder.HasMany(x => x.Items)
             .WithOne(x => x.Proposal)

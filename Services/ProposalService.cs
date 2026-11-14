@@ -34,6 +34,7 @@ public class ProposalService
         var company = await LoadCompanyAsync(clientId);
         var contact = ResolveContact(company, req.ContactId);
         var catalog = await LoadCatalogAsync(req.Items);
+        var details = await ResolveDetailsAsync(req, company, null);
 
         return await SaveNewAsync(ProposalChangeAction.Created, async () =>
         {
@@ -46,6 +47,7 @@ public class ProposalService
                 req.Notes);
 
             AddItems(created, req.Items!, catalog);
+            created.ApplyDetails(details);
             created.AddEvent(ProposalEventType.Created, null, created.DisplayCode, user.GetUserId(), user.GetUserName());
             return created;
         });
@@ -70,6 +72,7 @@ public class ProposalService
         var company = await LoadCompanyAsync(req.ClientId is { } cid && cid != Guid.Empty ? cid : current.CompanyId);
         var contact = ResolveContact(company, req.ContactId ?? current.ContactId);
         var catalog = await LoadCatalogAsync(req.Items);
+        var details = await ResolveDetailsAsync(req, company, current);
 
         // Revisões simultâneas colidem no índice único (Code, Revision) e viram 409.
         var revision = await SaveNewAsync(ProposalChangeAction.Revised, async () =>
@@ -82,9 +85,11 @@ public class ProposalService
                 req.Notes ?? current.Notes,
                 current.Revision + 1,
                 current.Id,
-                req.RevisionReason);
+                req.RevisionReason,
+                current.OriginalIssuedAt);
 
             AddItems(created, req.Items!, catalog);
+            created.ApplyDetails(details);
             created.AddEvent(
                 ProposalEventType.Revised,
                 ProposalModel.FormatRevision(current.Revision),
@@ -178,6 +183,100 @@ public class ProposalService
         return userId == Guid.Empty
             ? throw new DomainException("ID do usuário não informado ou inválido no token")
             : userId;
+    }
+
+    // Campo ausente herda da revisão atual; sem revisão, usa o padrão da tela.
+    private async Task<ProposalDetails> ResolveDetailsAsync(CreateProposalRequest req, CompanyModel company, ProposalModel? current)
+    {
+        var (laboratoryId, laboratoryName) = await ResolveLaboratoryAsync(req.LaboratoryId, current);
+        var language = req.Language ?? current?.Language ?? ProposalLanguage.Portugues;
+        var certificationBody = req.CertificationBodySpecified
+            ? await ResolveCertificationBodyAsync(req.CertificationBody, current)
+            : current?.CertificationBody;
+        var paymentMethod = req.PaymentMethod
+            ?? current?.PaymentMethod
+            ?? (string.IsNullOrWhiteSpace(company.DefaultPaymentTerms) ? PaymentMethod.AVista : PaymentMethod.ConformeCadastro);
+
+        return new ProposalDetails(
+            laboratoryId,
+            laboratoryName,
+            req.RequestedAt ?? (current == null ? DateOnly.FromDateTime(BrazilTime.Today) : current.RequestedAt),
+            language,
+            req.ResultLanguage ?? ResolveInheritedResultLanguage(language, current),
+            certificationBody,
+            req.Deliverables ?? current?.Deliverables.ToList() ?? [],
+            req.DiscountType ?? current?.DiscountType ?? DiscountType.Percentual,
+            req.DiscountValue ?? current?.DiscountValue ?? 0m,
+            paymentMethod,
+            req.Installments ?? (paymentMethod == PaymentMethod.Parcelado ? current?.Installments : null),
+            req.PaymentNotes ?? current?.PaymentNotes,
+            company.DefaultPaymentTerms);
+    }
+
+    // Resultado "no mesmo idioma da proposta" acompanha a troca de idioma; um idioma escolhido à parte é mantido.
+    private static ProposalLanguage ResolveInheritedResultLanguage(ProposalLanguage language, ProposalModel? current) =>
+        current == null || current.ResultLanguage == current.Language ? language : current.ResultLanguage;
+
+    private async Task<(Guid? Id, string Name)> ResolveLaboratoryAsync(Guid? requestedId, ProposalModel? current)
+    {
+        if (requestedId is { } id && id != Guid.Empty)
+        {
+            var laboratory = await _context.Laboratories.AsNoTracking().FirstOrDefaultAsync(l => l.Id == id)
+                ?? throw new ArgumentException("Laboratório não encontrado.");
+            if (!laboratory.IsActive && laboratory.Id != current?.LaboratoryId)
+            {
+                throw new ArgumentException($"O laboratório {laboratory.Name} está inativo.");
+            }
+
+            return (laboratory.Id, laboratory.Name);
+        }
+
+        if (current?.LaboratoryId is { } inherited)
+        {
+            return (inherited, current.LaboratoryName);
+        }
+
+        var active = await _context.Laboratories.AsNoTracking()
+            .Where(l => l.IsActive)
+            .OrderBy(l => l.Name)
+            .Take(2)
+            .ToListAsync();
+
+        return active.Count switch
+        {
+            0 => (null, string.Empty),
+            1 => (active[0].Id, active[0].Name),
+            _ => throw new ArgumentException(current == null
+                ? "Selecione o laboratório da proposta."
+                : "Esta proposta ainda não tem laboratório. Selecione o laboratório para criar a revisão.")
+        };
+    }
+
+    private async Task<ProposalCertificationBodySnapshot?> ResolveCertificationBodyAsync(
+        ProposalCertificationBodyRequest? request,
+        ProposalModel? current)
+    {
+        if (request == null || request.Id == Guid.Empty)
+        {
+            return null;
+        }
+
+        var body = await _context.CertificationBodies.AsNoTracking().FirstOrDefaultAsync(b => b.Id == request.Id)
+            ?? throw new ArgumentException("Organismo certificador não encontrado.");
+        var sameAsCurrent = current?.CertificationBodyId == body.Id;
+        if (!body.IsActive && !sameAsCurrent)
+        {
+            throw new ArgumentException($"O organismo {body.Name} está inativo.");
+        }
+
+        return new ProposalCertificationBodySnapshot(
+            body.Id,
+            body.Name,
+            body.Type,
+            request.ContactName ?? (sameAsCurrent ? current!.CertificationBodyContactName : string.Empty),
+            request.ContactEmail ?? (sameAsCurrent ? current!.CertificationBodyContactEmail : body.Email),
+            request.ContactPhone ?? (sameAsCurrent ? current!.CertificationBodyContactPhone : body.Phone),
+            request.Reference ?? (sameAsCurrent ? current!.CertificationBodyReference : string.Empty));
     }
 
     private async Task<CompanyModel> LoadCompanyAsync(Guid clientId)

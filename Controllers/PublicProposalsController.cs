@@ -142,6 +142,16 @@ public class PublicProposalsController : ControllerBase
                     : new ProposalContactSnapshotDto { Name = p.ContactName, Email = p.ContactEmail, Phone = p.ContactPhone, Role = p.ContactRole }
             },
             TotalPrice = p.TotalPrice,
+            DiscountAmount = p.DiscountAmount,
+            FinalPrice = p.FinalPrice,
+            PaymentTermsText = p.PaymentTermsText,
+            LaboratoryName = p.LaboratoryName,
+            RequestedAt = p.RequestedAt,
+            Language = p.Language,
+            ResultLanguage = p.ResultLanguage,
+            Deliverables = p.Deliverables.ToList(),
+            CertificationBodyName = p.CertificationBodyName,
+            CertificationBodyReference = p.CertificationBodyReference,
             TotalEquipmentQuantity = p.TotalEquipmentQuantity,
             TotalSampleQuantity = p.TotalSampleQuantity,
             Items = p.Items.OrderBy(i => i.Order).Select(i => new PublicProposalItemDto

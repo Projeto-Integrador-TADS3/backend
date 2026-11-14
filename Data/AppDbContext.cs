@@ -39,6 +39,8 @@ public class AppDbContext : DbContext
     public DbSet<ProposalEventModel> ProposalEvents => Set<ProposalEventModel>();
     public DbSet<EntityVersionModel> EntityVersions => Set<EntityVersionModel>();
     public DbSet<ProposalEditLockModel> ProposalEditLocks => Set<ProposalEditLockModel>();
+    public DbSet<LaboratoryModel> Laboratories => Set<LaboratoryModel>();
+    public DbSet<CertificationBodyModel> CertificationBodies => Set<CertificationBodyModel>();
 
     // O MySQL devolve DateTime sem Kind; marcar como UTC faz o JSON sair com "Z".
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)

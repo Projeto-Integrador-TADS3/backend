@@ -70,6 +70,53 @@ namespace backend_tads3.Data.Migrations
                     b.ToTable("AuditLogs", (string)null);
                 });
 
+            modelBuilder.Entity("Models.CertificationBodyModel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(180)
+                        .HasColumnType("varchar(180)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("Version")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("CertificationBodies", (string)null);
+                });
+
             modelBuilder.Entity("Models.CompanyModel", b =>
                 {
                     b.Property<Guid>("Id")
@@ -97,6 +144,13 @@ namespace backend_tads3.Data.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<string>("DefaultPaymentTerms")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)")
+                        .HasDefaultValue("");
 
                     b.Property<string>("District")
                         .IsRequired()
@@ -443,6 +497,33 @@ namespace backend_tads3.Data.Migrations
                     b.ToTable("EquipmentTechnologies", (string)null);
                 });
 
+            modelBuilder.Entity("Models.LaboratoryModel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Laboratories", (string)null);
+                });
+
             modelBuilder.Entity("Models.ManufacturerModel", b =>
                 {
                     b.Property<Guid>("Id")
@@ -651,6 +732,48 @@ namespace backend_tads3.Data.Migrations
                     b.Property<DateTime?>("ApprovedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("CertificationBodyContactEmail")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(180)
+                        .HasColumnType("varchar(180)")
+                        .HasDefaultValue("");
+
+                    b.Property<string>("CertificationBodyContactName")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)")
+                        .HasDefaultValue("");
+
+                    b.Property<string>("CertificationBodyContactPhone")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)")
+                        .HasDefaultValue("");
+
+                    b.Property<Guid?>("CertificationBodyId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("CertificationBodyKind")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("CertificationBodyName")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)")
+                        .HasDefaultValue("");
+
+                    b.Property<string>("CertificationBodyReference")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(200)
+                        .HasColumnType("varchar(200)")
+                        .HasDefaultValue("");
+
                     b.Property<string>("ClientCity")
                         .IsRequired()
                         .HasMaxLength(120)
@@ -741,8 +864,66 @@ namespace backend_tads3.Data.Migrations
                     b.Property<DateTime?>("DecidedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("DeliverableCodes")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(40)
+                        .HasColumnType("varchar(40)")
+                        .HasDefaultValue("");
+
+                    b.Property<decimal>("DiscountAmount")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<string>("DiscountType")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("Percentual");
+
+                    b.Property<decimal>("DiscountValue")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
                     b.Property<DateTime?>("ExpectedDeliveryAt")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<decimal>("FinalPrice")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<int?>("Installments")
+                        .HasColumnType("int");
+
+                    b.Property<decimal>("InternalValue")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<Guid?>("LaboratoryId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("LaboratoryName")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)")
+                        .HasDefaultValue("");
+
+                    b.Property<string>("Language")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("Portugues");
 
                     b.Property<int>("MaxDeadlineDays")
                         .HasColumnType("int");
@@ -751,8 +932,39 @@ namespace backend_tads3.Data.Migrations
                         .IsRequired()
                         .HasColumnType("longtext");
 
+                    b.Property<DateTime>("OriginalIssuedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("PaymentMethod")
+                        .HasMaxLength(30)
+                        .HasColumnType("varchar(30)");
+
+                    b.Property<string>("PaymentNotes")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(300)
+                        .HasColumnType("varchar(300)")
+                        .HasDefaultValue("");
+
+                    b.Property<string>("PaymentTermsText")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(700)
+                        .HasColumnType("varchar(700)")
+                        .HasDefaultValue("");
+
                     b.Property<Guid?>("PreviousRevisionId")
                         .HasColumnType("char(36)");
+
+                    b.Property<DateOnly?>("RequestedAt")
+                        .HasColumnType("date");
+
+                    b.Property<string>("ResultLanguage")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("Portugues");
 
                     b.Property<int>("Revision")
                         .ValueGeneratedOnAdd()
@@ -773,6 +985,12 @@ namespace backend_tads3.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("varchar(20)");
+
+                    b.Property<decimal>("SubcontractedValue")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)")
+                        .HasDefaultValue(0m);
 
                     b.Property<DateTime?>("SupersededAt")
                         .HasColumnType("datetime(6)");
@@ -798,11 +1016,15 @@ namespace backend_tads3.Data.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CertificationBodyId");
+
                     b.HasIndex("Code");
 
                     b.HasIndex("CompanyId");
 
                     b.HasIndex("ExpectedDeliveryAt");
+
+                    b.HasIndex("LaboratoryId");
 
                     b.HasIndex("Stage");
 
@@ -1179,11 +1401,21 @@ namespace backend_tads3.Data.Migrations
 
             modelBuilder.Entity("Models.ProposalModel", b =>
                 {
+                    b.HasOne("Models.CertificationBodyModel", null)
+                        .WithMany()
+                        .HasForeignKey("CertificationBodyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Models.CompanyModel", "Company")
                         .WithMany("Proposals")
                         .HasForeignKey("CompanyId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.HasOne("Models.LaboratoryModel", null)
+                        .WithMany()
+                        .HasForeignKey("LaboratoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("Models.UserModel", "User")
                         .WithMany("Proposals")

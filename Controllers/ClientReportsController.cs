@@ -79,7 +79,7 @@ public class ClientReportsController : ControllerBase
                     ClientId = group.Key.CompanyId,
                     ClientName = group.Key.Name,
                     Cnpj = group.Key.Cnpj,
-                    TotalSpent = PriceRedaction.Redact(approved.Sum(p => p.TotalPrice), User),
+                    TotalSpent = PriceRedaction.Redact(approved.Sum(p => p.FinalPrice), User),
                     AverageTimeDays = Math.Round((decimal)averageTime, 2),
                     TotalProposals = sent,
                     SentProposals = sent,

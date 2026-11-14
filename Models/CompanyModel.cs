@@ -18,7 +18,8 @@ public record CompanyDetails(
     string? City = null,
     string? State = null,
     string? Address = null,
-    string? Notes = null);
+    string? Notes = null,
+    string? DefaultPaymentTerms = null);
 
 public class CompanyModel : BaseModel, IVersionedEntity
 {
@@ -40,6 +41,7 @@ public class CompanyModel : BaseModel, IVersionedEntity
     public string State { get; private set; } = string.Empty;
     public string Address { get; private set; } = string.Empty;
     public string Notes { get; private set; } = string.Empty;
+    public string DefaultPaymentTerms { get; private set; } = string.Empty;
     public int Version { get; private set; } = 1;
 
     public ICollection<ContactModel> Contacts { get; private set; } = new List<ContactModel>();
@@ -132,6 +134,7 @@ public class CompanyModel : BaseModel, IVersionedEntity
         State,
         Address,
         Notes,
+        DefaultPaymentTerms,
         Contacts = Contacts
             .OrderBy(x => x.CreatedAt)
             .Select(x => new { x.Id, x.Name, x.Email, x.Phone, x.Role })
@@ -152,42 +155,30 @@ public class CompanyModel : BaseModel, IVersionedEntity
             throw new ArgumentException("CNPJ é obrigatório.");
         }
 
-        var state = Clean(details.State).ToUpperInvariant();
+        var state = TextRules.Clean(details.State).ToUpperInvariant();
         if (state.Length > 2)
         {
             throw new ArgumentException("UF deve ter 2 letras.");
         }
 
-        Name = Limit(details.Name, 120, "Razão social");
-        Cnpj = Limit(details.Cnpj, 18, "CNPJ");
-        TradeName = Limit(details.TradeName, 120, "Nome fantasia");
-        StateRegistration = Limit(details.StateRegistration, 30, "Inscrição estadual");
-        MunicipalRegistration = Limit(details.MunicipalRegistration, 30, "Inscrição municipal");
-        Email = Limit(details.Email, 180, "E-mail").ToLowerInvariant();
-        Phone = Limit(details.Phone, 30, "Telefone");
-        Website = Limit(details.Website, 200, "Site");
-        Segment = Limit(details.Segment, 120, "Segmento");
-        ZipCode = Limit(details.ZipCode, 10, "CEP");
-        Street = Limit(details.Street, 160, "Logradouro");
-        Number = Limit(details.Number, 20, "Número");
-        Complement = Limit(details.Complement, 120, "Complemento");
-        District = Limit(details.District, 120, "Bairro");
-        City = Limit(details.City, 120, "Cidade");
+        Name = TextRules.Limit(details.Name, 120, "Razão social");
+        Cnpj = TextRules.Limit(details.Cnpj, 18, "CNPJ");
+        TradeName = TextRules.Limit(details.TradeName, 120, "Nome fantasia");
+        StateRegistration = TextRules.Limit(details.StateRegistration, 30, "Inscrição estadual");
+        MunicipalRegistration = TextRules.Limit(details.MunicipalRegistration, 30, "Inscrição municipal");
+        Email = TextRules.Limit(details.Email, 180, "E-mail").ToLowerInvariant();
+        Phone = TextRules.Limit(details.Phone, 30, "Telefone");
+        Website = TextRules.Limit(details.Website, 200, "Site");
+        Segment = TextRules.Limit(details.Segment, 120, "Segmento");
+        ZipCode = TextRules.Limit(details.ZipCode, 10, "CEP");
+        Street = TextRules.Limit(details.Street, 160, "Logradouro");
+        Number = TextRules.Limit(details.Number, 20, "Número");
+        Complement = TextRules.Limit(details.Complement, 120, "Complemento");
+        District = TextRules.Limit(details.District, 120, "Bairro");
+        City = TextRules.Limit(details.City, 120, "Cidade");
         State = state;
-        Address = Limit(details.Address, 255, "Endereço");
-        Notes = Clean(details.Notes);
-    }
-
-    private static string Clean(string? value) => (value ?? string.Empty).Trim();
-
-    private static string Limit(string? value, int max, string field)
-    {
-        var clean = Clean(value);
-        if (clean.Length > max)
-        {
-            throw new ArgumentException($"{field} não pode exceder {max} caracteres.");
-        }
-
-        return clean;
+        Address = TextRules.Limit(details.Address, 255, "Endereço");
+        Notes = TextRules.Clean(details.Notes);
+        DefaultPaymentTerms = TextRules.Limit(details.DefaultPaymentTerms, 300, "Condição de pagamento padrão");
     }
 }

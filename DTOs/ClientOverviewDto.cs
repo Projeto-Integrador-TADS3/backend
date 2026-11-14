@@ -43,4 +43,6 @@ public class ClientProposalSummaryDto
     public int TotalSampleQuantity { get; set; }
     [Money]
     public decimal? TotalPrice { get; set; }
+    [Money]
+    public decimal? FinalPrice { get; set; }
 }

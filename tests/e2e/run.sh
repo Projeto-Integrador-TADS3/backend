@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Uso:  ./tests/e2e/run.sh            (todas as baterias)
-#       ./tests/e2e/run.sh seguranca  (só uma: legado | paineis | seguranca | trava)
+#       ./tests/e2e/run.sh seguranca  (só uma: legado | paineis | seguranca | trava | planilha)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -82,6 +82,13 @@ run_trava() {
   python3 -I "$HERE/test_trava.py"
 }
 
+run_planilha() {
+  echo "== Campos da planilha legada"
+  reset_db; start_api
+  python3 -I "$HERE/bootstrap_users.py" >/dev/null
+  python3 -I "$HERE/test_planilha.py"
+}
+
 run_seguranca() {
   echo "== Segurança"
   reset_db; start_api
@@ -93,7 +100,8 @@ case "$ONLY" in
   paineis) run_paineis ;;
   seguranca) run_seguranca ;;
   trava) run_trava ;;
-  "") run_legacy; run_paineis; run_seguranca; run_trava ;;
-  *) echo "Bateria desconhecida: $ONLY (use legado | paineis | seguranca | trava)"; exit 2 ;;
+  planilha) run_planilha ;;
+  "") run_legacy; run_paineis; run_seguranca; run_trava; run_planilha ;;
+  *) echo "Bateria desconhecida: $ONLY (use legado | paineis | seguranca | trava | planilha)"; exit 2 ;;
 esac
 echo "Todas as baterias passaram."

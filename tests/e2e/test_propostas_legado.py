@@ -61,6 +61,10 @@ COM, ENG = c["token"], e["token"]
 _, p = call("GET", f"/api/proposals/{LEGACY}", token=COM, expect=200)
 check(p["totalPrice"] == 350 and len(p["items"]) == 2, "legada: total 350 e 2 itens")
 check(p["displayCode"] == "v2026-0001-serv-crv Rev.00", "legada: displayCode Rev.00")
+check(p["finalPrice"] == 350 and p["discountAmount"] == 0 and p["internalValue"] + p["subcontractedValue"] == 350,
+      "legada: migração preenche valor final, interno e subcontratado")
+check(p["requestedAt"] is None and p["responseDays"] is None and p["deliverables"] == [] and p["paymentTermsText"] == "",
+      "legada: campos novos vazios sem inventar dados")
 rf = [s for i in p["items"] for s in i["services"] if s["description"] == "Ensaio RF"][0]
 check(rf["roleHours"][0]["hours"] == 2.5 and rf["roleHours"][0]["hourlyRate"] == 20, "legada: horas por cargo congeladas")
 _, pe = call("GET", f"/api/proposals/{LEGACY}", token=ENG, expect=200)
@@ -123,6 +127,7 @@ check(money_keys([v["snapshot"] for v in sv]) == [], "engenheiro: snapshot de ve
 call("POST", f"/api/proposals/{np['id']}/lock", {}, token=COM, expect=200)
 _, rev = call("POST", f"/api/proposals/{np['id']}/revisions", {"revisionReason": "cliente pediu 200", "items": [dict(items[0], equipmentQuantity=200)]}, token=COM, expect=201)
 check(rev["revision"] == 1 and rev["displayCode"].endswith("Rev.01") and rev["code"] == np["code"], "revisão: Rev.01 com mesmo código")
+check(rev["responseDays"] == np["responseDays"] and rev["requestedAt"] == np["requestedAt"], "revisão: tempo de resposta conta da Rev.00")
 check(rev["totalPrice"] == 200 * (999 + 50), f"revisão usa preço atual do cadastro (veio {rev['totalPrice']})")
 _, old = call("GET", f"/api/proposals/{np['id']}", token=COM, expect=200)
 check(not old["isCurrentRevision"] and old["supersededByProposalId"] == rev["id"] and old["totalPrice"] == 23700, "revisão anterior congelada e substituída")

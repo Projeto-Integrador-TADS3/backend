@@ -62,6 +62,8 @@ public class DashboardRecentProposalDto
     public int Status { get; set; }
     [Money]
     public decimal? TotalPrice { get; set; }
+    [Money]
+    public decimal? FinalPrice { get; set; }
     public DateTime CreatedAt { get; set; }
     public int ItemsCount { get; set; }
     public string Code { get; set; } = string.Empty;

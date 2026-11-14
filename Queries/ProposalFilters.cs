@@ -33,6 +33,24 @@ public static class ProposalFilters
             query = query.Where(p => stages.Contains(p.Stage));
         }
 
+        if (filter.LaboratoryId.HasValue)
+        {
+            query = query.Where(p => p.LaboratoryId == filter.LaboratoryId.Value);
+        }
+
+        if (filter.CertificationBodyId.HasValue)
+        {
+            query = query.Where(p => p.CertificationBodyId == filter.CertificationBodyId.Value);
+        }
+
+        if (filter.Deliverable is { Count: > 0 } deliverables)
+        {
+            foreach (var code in deliverables.Distinct().Select(d => $",{(int)d},"))
+            {
+                query = query.Where(p => p.DeliverableCodes.Contains(code));
+            }
+        }
+
         if (filter.EquipmentId.HasValue)
         {
             var equipmentId = filter.EquipmentId.Value;
@@ -61,6 +79,8 @@ public static class ProposalFilters
                 || p.ClientTradeName.Contains(term)
                 || (digits.Length >= 3 && p.ClientCnpj.Replace(".", "").Replace("/", "").Replace("-", "").Contains(digits))
                 || p.ContactName.Contains(term)
+                || p.CertificationBodyName.Contains(term)
+                || p.CertificationBodyReference.Contains(term)
                 || (p.User != null && p.User.Name.Contains(term))
                 || p.Items.Any(i => i.EquipmentName.Contains(term) || i.EquipmentModelName.Contains(term)));
         }
@@ -75,8 +95,8 @@ public static class ProposalFilters
             "createdAt" => query.OrderBy(p => p.CreatedAt),
             "client" => query.OrderBy(p => p.ClientName).ThenByDescending(p => p.CreatedAt),
             "-client" => query.OrderByDescending(p => p.ClientName).ThenByDescending(p => p.CreatedAt),
-            "value" when canSeePrices => query.OrderBy(p => p.TotalPrice),
-            "-value" when canSeePrices => query.OrderByDescending(p => p.TotalPrice),
+            "value" when canSeePrices => query.OrderBy(p => p.FinalPrice),
+            "-value" when canSeePrices => query.OrderByDescending(p => p.FinalPrice),
             "status" => query.OrderBy(p => p.Status).ThenByDescending(p => p.CreatedAt),
             "code" => query.OrderBy(p => p.Code).ThenBy(p => p.Revision),
             "-code" => query.OrderByDescending(p => p.Code).ThenByDescending(p => p.Revision),
@@ -124,7 +144,18 @@ public static class ProposalFilters
             EngineerHours = p.Items.Sum(i => (decimal?)i.EngineerHours) ?? 0m,
             TechnicianHours = p.Items.Sum(i => (decimal?)i.TechnicianHours) ?? 0m,
             MaxDeadlineDays = p.MaxDeadlineDays,
-            TotalPrice = p.TotalPrice
+            TotalPrice = p.TotalPrice,
+            FinalPrice = p.FinalPrice,
+            InternalValue = p.InternalValue,
+            SubcontractedValue = p.SubcontractedValue,
+            DiscountAmount = p.DiscountAmount,
+            PaymentTermsText = p.PaymentTermsText,
+            LaboratoryName = p.LaboratoryName,
+            CertificationBodyName = p.CertificationBodyName,
+            CertificationBodyReference = p.CertificationBodyReference,
+            DeliverableCodes = p.DeliverableCodes,
+            RequestedAt = p.RequestedAt,
+            OriginalIssuedAt = p.OriginalIssuedAt
         });
 }
 
@@ -157,6 +188,17 @@ public class ProposalRow
     public decimal TechnicianHours { get; set; }
     public int MaxDeadlineDays { get; set; }
     public decimal TotalPrice { get; set; }
+    public decimal FinalPrice { get; set; }
+    public decimal InternalValue { get; set; }
+    public decimal SubcontractedValue { get; set; }
+    public decimal DiscountAmount { get; set; }
+    public string PaymentTermsText { get; set; } = string.Empty;
+    public string LaboratoryName { get; set; } = string.Empty;
+    public string CertificationBodyName { get; set; } = string.Empty;
+    public string CertificationBodyReference { get; set; } = string.Empty;
+    public string DeliverableCodes { get; set; } = string.Empty;
+    public DateOnly? RequestedAt { get; set; }
+    public DateTime OriginalIssuedAt { get; set; }
 
     public string DisplayCode => Models.ProposalModel.FormatDisplayCode(Code, Revision);
 

@@ -18,8 +18,18 @@ public class PublicProposalDto
     public string Notes { get; set; } = string.Empty;
     public ProposalClientSnapshotDto Client { get; set; } = new();
     public decimal TotalPrice { get; set; }
+    public decimal DiscountAmount { get; set; }
+    public decimal FinalPrice { get; set; }
+    public string PaymentTermsText { get; set; } = string.Empty;
     public int TotalEquipmentQuantity { get; set; }
     public int TotalSampleQuantity { get; set; }
+    public string LaboratoryName { get; set; } = string.Empty;
+    public DateOnly? RequestedAt { get; set; }
+    public ProposalLanguage Language { get; set; }
+    public ProposalLanguage ResultLanguage { get; set; }
+    public List<DeliverableType> Deliverables { get; set; } = new();
+    public string CertificationBodyName { get; set; } = string.Empty;
+    public string CertificationBodyReference { get; set; } = string.Empty;
     public List<PublicProposalItemDto> Items { get; set; } = new();
 }
 
