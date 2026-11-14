@@ -2,7 +2,7 @@ namespace Models;
 
 using Models.Enums;
 
-public class ServiceModel : BaseModel
+public class ServiceModel : BaseModel, IVersionedEntity
 {
     public Guid EquipmentId { get; private set; }
     public EquipmentModel? Equipment { get; private set; }
@@ -15,6 +15,7 @@ public class ServiceModel : BaseModel
     public decimal CommercialWeight { get; private set; }
     public int DeadlineDays { get; private set; }
     public ServiceType Type { get; private set; }
+    public int Version { get; private set; } = 1;
 
     public ICollection<ProposalServiceModel> ProposalServices { get; private set; } = new List<ProposalServiceModel>();
     public ICollection<ServiceRoleHourModel> RoleHours { get; private set; } = new List<ServiceRoleHourModel>();
@@ -45,6 +46,12 @@ public class ServiceModel : BaseModel
     {
         SetDescription(description);
         SetDeadlineDays(deadlineDays);
+        Touch();
+    }
+
+    public void UpdateType(ServiceType type)
+    {
+        SetType(type);
         Touch();
     }
 
@@ -92,6 +99,27 @@ public class ServiceModel : BaseModel
         RecalculatePricing(recalculateBasePrice: true);
         Touch();
     }
+
+    public void IncrementVersion() => Version++;
+
+    public object BuildVersionSnapshot() => new
+    {
+        Id,
+        Version,
+        EquipmentId,
+        Description,
+        Type = Type.ToString(),
+        DeadlineDays,
+        Price,
+        BasePrice,
+        FinancialPrice,
+        CommercialPrice,
+        CommercialWeight,
+        RoleHours = RoleHours
+            .OrderBy(x => x.Role)
+            .Select(x => new { x.Role, x.Hours, x.HourlyRate, x.BasePrice })
+            .ToList()
+    };
 
     public void UpdateEquipment(Guid equipmentId)
     {

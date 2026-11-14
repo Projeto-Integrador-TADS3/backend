@@ -5,7 +5,7 @@ using Models.Enums;
 public class UpdateServiceRequest
 {
     public string Description { get; set; } = string.Empty;
-    public decimal Price { get; set; }
+    public decimal? Price { get; set; }
     public decimal? FinancialPrice { get; set; }
     public decimal? CommercialPrice { get; set; }
     public decimal? CommercialWeight { get; set; }

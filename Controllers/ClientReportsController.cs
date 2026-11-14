@@ -23,7 +23,7 @@ public class ClientReportsController : ControllerBase
 
     [HttpGet]
     [ProducesResponseType(statusCode: 200, type: typeof(IEnumerable<ClientReportDto>))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<IEnumerable<ClientReportDto>>> Get(
         [FromQuery] Guid? clientId,
         [FromQuery(Name = "from")] DateTime? fromDate,
@@ -36,6 +36,7 @@ public class ClientReportsController : ControllerBase
 
         var query = _context.Proposals
             .Include(p => p.Company)
+            .Where(p => p.SupersededByProposalId == null)
             .AsNoTracking();
 
         if (clientId.HasValue)
@@ -45,12 +46,12 @@ public class ClientReportsController : ControllerBase
 
         if (fromDate.HasValue)
         {
-            query = query.Where(p => p.CreatedAt >= fromDate.Value.ToUniversalTime());
+            query = query.Where(p => p.CreatedAt >= BrazilTime.StartOfLocalDayUtc(fromDate.Value));
         }
 
         if (toDate.HasValue)
         {
-            var exclusiveEnd = toDate.Value.Date.AddDays(1).ToUniversalTime();
+            var exclusiveEnd = BrazilTime.StartOfLocalDayUtc(toDate.Value.Date.AddDays(1));
             query = query.Where(p => p.CreatedAt < exclusiveEnd);
         }
 
@@ -78,7 +79,7 @@ public class ClientReportsController : ControllerBase
                     ClientId = group.Key.CompanyId,
                     ClientName = group.Key.Name,
                     Cnpj = group.Key.Cnpj,
-                    TotalSpent = PriceRedaction.Redact(approved.Sum(p => p.TotalPrice), User),
+                    TotalSpent = PriceRedaction.Redact(approved.Sum(p => p.FinalPrice), User),
                     AverageTimeDays = Math.Round((decimal)averageTime, 2),
                     TotalProposals = sent,
                     SentProposals = sent,

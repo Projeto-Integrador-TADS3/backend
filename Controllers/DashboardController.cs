@@ -24,7 +24,7 @@ public class DashboardController : ControllerBase
 
     [HttpGet("summary")]
     [ProducesResponseType(statusCode: 200, type: typeof(DashboardSummaryDto))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<DashboardSummaryDto>> GetSummary(
         [FromQuery] int? month,
         [FromQuery] int? year)
@@ -47,7 +47,9 @@ public class DashboardController : ControllerBase
         IQueryable<ProposalModel> proposalsQuery = _context.Proposals
             .Include(p => p.Company)
             .Include(p => p.User)
-            .Include(p => p.ProposalServices)
+            .Include(p => p.Items)
+            .Where(p => p.SupersededByProposalId == null)
+            .AsSplitQuery()
             .AsNoTracking();
 
         if (year.HasValue)
@@ -80,12 +82,15 @@ public class DashboardController : ControllerBase
             IssuedProposals = proposals.Count(p => p.Status == ProposalStatus.Emitida),
             ApprovedProposals = approvedProposals.Count,
             RejectedProposals = proposals.Count(p => p.Status == ProposalStatus.Reprovada),
-            TotalRevenue = PriceRedaction.Redact(proposals.Sum(p => p.TotalPrice), User),
-            ApprovedRevenue = PriceRedaction.Redact(approvedProposals.Sum(p => p.TotalPrice), User),
-            AverageTicket = PriceRedaction.Redact(proposals.Count == 0 ? 0m : proposals.Average(p => p.TotalPrice), User),
+            TotalRevenue = PriceRedaction.Redact(proposals.Sum(p => p.FinalPrice), User),
+            ApprovedRevenue = PriceRedaction.Redact(approvedProposals.Sum(p => p.FinalPrice), User),
+            AverageTicket = PriceRedaction.Redact(proposals.Count == 0 ? 0m : proposals.Average(p => p.FinalPrice), User),
             TotalClients = await _context.Companies.CountAsync(),
             TotalServices = await _context.Services.CountAsync(),
             InternalServices = await _context.Services.CountAsync(s => s.Type == ServiceType.Interno),
+            ExternalServices = await _context.Services.CountAsync(s => s.Type == ServiceType.Externo),
+            TotalEquipments = equipmentsByManufacturer.Sum(item => item.TotalEquipments),
+            ActiveEquipments = equipmentsByManufacturer.Sum(item => item.ActiveEquipments),
             StatusBreakdown = proposals
                 .GroupBy(p => p.Status)
                 .OrderBy(group => group.Key)
@@ -94,7 +99,7 @@ public class DashboardController : ControllerBase
                     Status = (int)group.Key,
                     Label = group.Key.ToString(),
                     Count = group.Count(),
-                    Revenue = PriceRedaction.Redact(group.Sum(p => p.TotalPrice), User)
+                    Revenue = PriceRedaction.Redact(group.Sum(p => p.FinalPrice), User)
                 })
                 .ToList(),
             MonthlyRevenue = proposals
@@ -106,7 +111,7 @@ public class DashboardController : ControllerBase
                 {
                     Month = $"{group.Key.Month:00}/{group.Key.Year}",
                     Count = group.Count(),
-                    Revenue = PriceRedaction.Redact(group.Sum(p => p.TotalPrice), User)
+                    Revenue = PriceRedaction.Redact(group.Sum(p => p.FinalPrice), User)
                 })
                 .ToList(),
             EquipmentsByManufacturer = equipmentsByManufacturer
@@ -125,8 +130,9 @@ public class DashboardController : ControllerBase
                     UserName = p.User?.Name ?? string.Empty,
                     Status = (int)p.Status,
                     TotalPrice = PriceRedaction.Redact(p.TotalPrice, User),
+                    FinalPrice = PriceRedaction.Redact(p.FinalPrice, User),
                     CreatedAt = p.CreatedAt,
-                    ItemsCount = p.ProposalServices.Count,
+                    ItemsCount = p.Items.Count,
                     Code = p.Code
                 })
                 .ToList()

@@ -28,36 +28,26 @@ public class CriticalAnalysesController : ControllerBase
             .OrderBy(x => x.Title)
             .ToListAsync();
 
-        var dtos = items.Select(x => new CriticalAnalysisDto
-        {
-            Id = x.Id,
-            Title = x.Title,
-            Content = x.Content
-        });
+        var dtos = items.Select(x => ToDto(x));
 
         return Ok(dtos);
     }
 
     [HttpGet("{id}")]
     [ProducesResponseType(statusCode: 200, type: typeof(CriticalAnalysisDto))]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<CriticalAnalysisDto>> GetById([FromRoute] Guid id)
     {
         var entity = await _context.CriticalAnalyses.FindAsync(id);
         if (entity == null) return NotFound(new { message = "Análise crítica não encontrada" });
 
-        return Ok(new CriticalAnalysisDto
-        {
-            Id = entity.Id,
-            Title = entity.Title,
-            Content = entity.Content
-        });
+        return Ok(ToDto(entity));
     }
 
     [HttpPost]
     [Authorize(Roles = "Engenheiro,Comercial,Admin")]
     [ProducesResponseType(statusCode: 201, type: typeof(CriticalAnalysisDto))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<CriticalAnalysisDto>> Create([FromBody] CreateCriticalAnalysisRequest req)
     {
         if (string.IsNullOrWhiteSpace(req.Title))
@@ -70,16 +60,11 @@ public class CriticalAnalysesController : ControllerBase
 
         try
         {
-            var entity = new CriticalAnalysisModel(req.Title, req.Content);
+            var entity = new CriticalAnalysisModel(req.Title, req.Content, req.EngineerHours, req.TechnicianHours);
             _context.CriticalAnalyses.Add(entity);
             await _context.SaveChangesAsync();
 
-            var dto = new CriticalAnalysisDto
-            {
-                Id = entity.Id,
-                Title = entity.Title,
-                Content = entity.Content
-            };
+            var dto = ToDto(entity);
 
             return CreatedAtAction(nameof(GetById), new { id = dto.Id }, dto);
         }
@@ -92,8 +77,8 @@ public class CriticalAnalysesController : ControllerBase
     [HttpPut("{id}")]
     [Authorize(Roles = "Engenheiro,Comercial,Admin")]
     [ProducesResponseType(statusCode: 200, type: typeof(CriticalAnalysisDto))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<CriticalAnalysisDto>> Update([FromRoute] Guid id, [FromBody] UpdateCriticalAnalysisRequest req)
     {
         var entity = await _context.CriticalAnalyses.FindAsync(id);
@@ -110,15 +95,10 @@ public class CriticalAnalysesController : ControllerBase
 
         try
         {
-            entity.UpdateDetails(req.Title, req.Content);
+            entity.UpdateDetails(req.Title, req.Content, req.EngineerHours, req.TechnicianHours);
             await _context.SaveChangesAsync();
 
-            return Ok(new CriticalAnalysisDto
-            {
-                Id = entity.Id,
-                Title = entity.Title,
-                Content = entity.Content
-            });
+            return Ok(ToDto(entity));
         }
         catch (ArgumentException ex)
         {
@@ -129,8 +109,8 @@ public class CriticalAnalysesController : ControllerBase
     [HttpDelete("{id}")]
     [Authorize(Roles = "Engenheiro,Comercial,Admin")]
     [ProducesResponseType(statusCode: 204)]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     public async Task<IActionResult> Delete([FromRoute] Guid id)
     {
         var entity = await _context.CriticalAnalyses
@@ -148,4 +128,16 @@ public class CriticalAnalysesController : ControllerBase
         await _context.SaveChangesAsync();
         return NoContent();
     }
+
+    private static CriticalAnalysisDto ToDto(CriticalAnalysisModel x) => new()
+    {
+        Id = x.Id,
+        Title = x.Title,
+        Content = x.Content,
+        EngineerHours = x.EngineerHours,
+        TechnicianHours = x.TechnicianHours,
+        Version = x.Version,
+        CreatedAt = x.CreatedAt,
+        UpdatedAt = x.UpdatedAt
+    };
 }

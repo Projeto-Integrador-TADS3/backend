@@ -1,6 +1,7 @@
 namespace Data;
 
 using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Models;
@@ -8,7 +9,9 @@ using Models.Enums;
 
 public class AppDbContext : DbContext
 {
-    private static readonly HashSet<string> AuditIgnoredProperties = new() { "UpdatedAt", "PasswordHash" };
+    private static readonly HashSet<string> AuditIgnoredProperties = new() { "UpdatedAt", "PasswordHash", "Version" };
+
+    public static readonly JsonSerializerOptions SnapshotJsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly IHttpContextAccessor _httpContextAccessor;
 
@@ -31,6 +34,28 @@ public class AppDbContext : DbContext
     public DbSet<ProposalServiceModel> ProposalServices => Set<ProposalServiceModel>();
     public DbSet<ProposalSequenceModel> ProposalSequences => Set<ProposalSequenceModel>();
     public DbSet<AuditLogModel> AuditLogs => Set<AuditLogModel>();
+    public DbSet<EquipmentTechnologyModel> EquipmentTechnologies => Set<EquipmentTechnologyModel>();
+    public DbSet<ProposalItemModel> ProposalItems => Set<ProposalItemModel>();
+    public DbSet<ProposalEventModel> ProposalEvents => Set<ProposalEventModel>();
+    public DbSet<EntityVersionModel> EntityVersions => Set<EntityVersionModel>();
+    public DbSet<ProposalEditLockModel> ProposalEditLocks => Set<ProposalEditLockModel>();
+    public DbSet<LaboratoryModel> Laboratories => Set<LaboratoryModel>();
+    public DbSet<CertificationBodyModel> CertificationBodies => Set<CertificationBodyModel>();
+
+    // O MySQL devolve DateTime sem Kind; marcar como UTC faz o JSON sair com "Z".
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        configurationBuilder.Properties<DateTime>().HaveConversion<UtcDateTimeConverter>();
+        configurationBuilder.Properties<DateTime?>().HaveConversion<NullableUtcDateTimeConverter>();
+    }
+
+    private sealed class UtcDateTimeConverter() : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime, DateTime>(
+        v => v.Kind == DateTimeKind.Local ? v.ToUniversalTime() : v,
+        v => DateTime.SpecifyKind(v, DateTimeKind.Utc));
+
+    private sealed class NullableUtcDateTimeConverter() : Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter<DateTime?, DateTime?>(
+        v => v.HasValue && v.Value.Kind == DateTimeKind.Local ? v.Value.ToUniversalTime() : v,
+        v => v.HasValue ? DateTime.SpecifyKind(v.Value, DateTimeKind.Utc) : v);
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -39,8 +64,21 @@ public class AppDbContext : DbContext
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
     }
 
+    public static string VersionEntityName(Type type) => type.Name switch
+    {
+        nameof(CompanyModel) => "Client",
+        var name when name.EndsWith("Model") => name[..^"Model".Length],
+        var name => name
+    };
+
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
+        var versionEntries = BuildVersionEntries();
+        if (versionEntries.Count > 0)
+        {
+            EntityVersions.AddRange(versionEntries);
+        }
+
         var auditEntries = BuildAuditEntries();
         if (auditEntries.Count > 0)
         {
@@ -50,13 +88,54 @@ public class AppDbContext : DbContext
         return await base.SaveChangesAsync(cancellationToken);
     }
 
+    private (Guid? UserId, string UserName) ResolveActor()
+    {
+        var user = _httpContextAccessor.HttpContext?.User;
+        return user == null ? (null, "Sistema") : (Utils.ClaimsPrincipalExtensions.GetUserId(user), Utils.ClaimsPrincipalExtensions.GetUserName(user));
+    }
+
+    private List<EntityVersionModel> BuildVersionEntries()
+    {
+        var entries = ChangeTracker.Entries<IVersionedEntity>()
+            .Where(e => e.State is EntityState.Added or EntityState.Modified)
+            .ToList();
+
+        var versions = new List<EntityVersionModel>();
+        if (entries.Count == 0)
+        {
+            return versions;
+        }
+
+        var (userId, userName) = ResolveActor();
+        foreach (var entry in entries)
+        {
+            if (entry.State == EntityState.Modified)
+            {
+                entry.Entity.IncrementVersion();
+            }
+
+            versions.Add(new EntityVersionModel(
+                VersionEntityName(entry.Entity.GetType()),
+                entry.Entity.Id,
+                entry.Entity.Version,
+                JsonSerializer.Serialize(entry.Entity.BuildVersionSnapshot(), SnapshotJsonOptions),
+                userId,
+                userName));
+        }
+
+        return versions;
+    }
+
     private List<AuditLogModel> BuildAuditEntries()
     {
         var trackedEntries = ChangeTracker.Entries()
             .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
                 && e.Entity is not AuditLogModel
                 && e.Entity is not RefreshToken
-                && e.Entity is not ProposalSequenceModel)
+                && e.Entity is not ProposalSequenceModel
+                && e.Entity is not EntityVersionModel
+                && e.Entity is not ProposalEventModel
+                && e.Entity is not ProposalEditLockModel)
             .ToList();
 
         var logs = new List<AuditLogModel>();
@@ -65,19 +144,7 @@ public class AppDbContext : DbContext
             return logs;
         }
 
-        var user = _httpContextAccessor.HttpContext?.User;
-        Guid? changedByUserId = null;
-        var sub = user?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (!string.IsNullOrEmpty(sub) && Guid.TryParse(sub, out var parsedUserId))
-        {
-            changedByUserId = parsedUserId;
-        }
-
-        var changedByUserName = user?.FindFirst(ClaimTypes.Name)?.Value;
-        if (string.IsNullOrWhiteSpace(changedByUserName))
-        {
-            changedByUserName = "Sistema";
-        }
+        var (changedByUserId, changedByUserName) = ResolveActor();
 
         foreach (var entry in trackedEntries)
         {

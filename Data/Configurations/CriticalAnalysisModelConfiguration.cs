@@ -21,6 +21,10 @@ public class CriticalAnalysisModelConfiguration : IEntityTypeConfiguration<Criti
             .IsRequired()
             .HasColumnType("longtext");
 
+        builder.Property(x => x.EngineerHours).IsRequired().HasPrecision(10, 2).HasDefaultValue(0m);
+        builder.Property(x => x.TechnicianHours).IsRequired().HasPrecision(10, 2).HasDefaultValue(0m);
+        builder.Property(x => x.Version).IsRequired().HasDefaultValue(1);
+
         builder.HasMany(x => x.Equipments)
             .WithOne(x => x.CriticalAnalysis)
             .HasForeignKey(x => x.CriticalAnalysisId)

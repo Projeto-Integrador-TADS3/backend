@@ -17,6 +17,8 @@ public class ManufacturerModelConfiguration : IEntityTypeConfiguration<Manufactu
             .IsRequired()
             .HasMaxLength(120);
 
+        builder.Property(x => x.Version).IsRequired().HasDefaultValue(1);
+
         builder.HasMany(x => x.Equipments)
             .WithOne(x => x.Manufacturer)
             .HasForeignKey(x => x.ManufacturerId)

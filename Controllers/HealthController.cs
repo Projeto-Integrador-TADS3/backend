@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 namespace Controllers;
 
 using Microsoft.AspNetCore.Mvc;
@@ -28,6 +29,7 @@ public class HealthController : ControllerBase
     /// </summary>
     /// <returns>Status de saúde da aplicação</returns>
     [HttpGet("check")]
+    [AllowAnonymous]
     [ProducesResponseType(statusCode: 200, type: typeof(HealthCheckResponse))]
     public async Task<ActionResult<HealthCheckResponse>> Check()
     {
@@ -40,6 +42,7 @@ public class HealthController : ControllerBase
     /// </summary>
     /// <returns>Informações de status do sistema</returns>
     [HttpGet("status")]
+    [AllowAnonymous]
     [ProducesResponseType(statusCode: 200, type: typeof(StatusResponse))]
     public async Task<ActionResult<StatusResponse>> GetStatus()
     {

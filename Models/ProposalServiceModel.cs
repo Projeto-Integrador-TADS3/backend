@@ -1,66 +1,81 @@
 namespace Models;
 
+using System.Text.Json;
+using Models.Enums;
+
 public class ProposalServiceModel : BaseModel
 {
     public Guid ProposalId { get; private set; }
     public ProposalModel? Proposal { get; private set; }
+    public Guid ProposalItemId { get; private set; }
+    public ProposalItemModel? ProposalItem { get; private set; }
     public Guid ServiceId { get; private set; }
     public ServiceModel? Service { get; private set; }
+    public int ServiceVersion { get; private set; }
+    public string Description { get; private set; } = string.Empty;
+    public ServiceType Type { get; private set; }
+    public int DeadlineDays { get; private set; }
+
     public decimal PriceAtTime { get; private set; }
     public decimal BasePriceAtTime { get; private set; }
     public decimal FinancialPriceAtTime { get; private set; }
     public decimal CommercialPriceAtTime { get; private set; }
     public decimal CommercialWeightAtTime { get; private set; }
-
-    public ProposalServiceModel(
-        Guid proposalId,
-        Guid serviceId,
-        decimal priceAtTime,
-        decimal basePriceAtTime = 0m,
-        decimal financialPriceAtTime = 0m,
-        decimal commercialPriceAtTime = 0m,
-        decimal commercialWeightAtTime = 100m)
-    {
-        SetProposalId(proposalId);
-        SetServiceId(serviceId);
-        SetPriceAtTime(priceAtTime);
-        BasePriceAtTime = basePriceAtTime;
-        FinancialPriceAtTime = financialPriceAtTime;
-        CommercialPriceAtTime = commercialPriceAtTime;
-        CommercialWeightAtTime = commercialWeightAtTime;
-    }
+    public int Quantity { get; private set; } = 1;
+    public decimal LineTotal { get; private set; }
+    public string RoleHoursJson { get; private set; } = "[]";
 
     private ProposalServiceModel()
     {
     }
 
-    private void SetProposalId(Guid proposalId)
+    public static ProposalServiceModel FromService(Guid proposalId, Guid proposalItemId, ServiceModel service, int quantity)
     {
-        if (proposalId == Guid.Empty)
+        ArgumentNullException.ThrowIfNull(service);
+        if (quantity < 1)
         {
-            throw new ArgumentException("Proposta é obrigatória.");
+            throw new ArgumentException("A quantidade de equipamentos deve ser maior que zero.");
         }
 
-        ProposalId = proposalId;
+        if (service.Price < 0m)
+        {
+            throw new ArgumentException($"O serviço {service.Description} tem preço negativo.");
+        }
+
+        var roleHours = service.RoleHours
+            .OrderBy(x => x.Role)
+            .Select(x => new ProposalRoleHourSnapshot(x.Role, x.Hours, x.HourlyRate, x.BasePrice))
+            .ToList();
+
+        return new ProposalServiceModel
+        {
+            ProposalId = proposalId,
+            ProposalItemId = proposalItemId,
+            ServiceId = service.Id,
+            ServiceVersion = service.Version,
+            Description = service.Description,
+            Type = service.Type,
+            DeadlineDays = service.DeadlineDays,
+            PriceAtTime = service.Price,
+            BasePriceAtTime = service.BasePrice,
+            FinancialPriceAtTime = service.FinancialPrice,
+            CommercialPriceAtTime = service.CommercialPrice,
+            CommercialWeightAtTime = service.CommercialWeight,
+            Quantity = quantity,
+            LineTotal = Math.Round(service.Price * quantity, 2, MidpointRounding.AwayFromZero),
+            RoleHoursJson = JsonSerializer.Serialize(roleHours)
+        };
     }
 
-    private void SetServiceId(Guid serviceId)
+    public IReadOnlyList<ProposalRoleHourSnapshot> GetRoleHours()
     {
-        if (serviceId == Guid.Empty)
+        if (string.IsNullOrWhiteSpace(RoleHoursJson))
         {
-            throw new ArgumentException("Serviço é obrigatório.");
+            return [];
         }
 
-        ServiceId = serviceId;
-    }
-
-    private void SetPriceAtTime(decimal priceAtTime)
-    {
-        if (priceAtTime < 0m)
-        {
-            throw new ArgumentException("Preço não pode ser negativo.");
-        }
-
-        PriceAtTime = priceAtTime;
+        return JsonSerializer.Deserialize<List<ProposalRoleHourSnapshot>>(RoleHoursJson) ?? [];
     }
 }
+
+public record ProposalRoleHourSnapshot(string Role, decimal Hours, decimal HourlyRate, decimal BasePrice);

@@ -28,6 +28,7 @@ public class UsersController : ControllerBase
     [ProducesResponseType(statusCode: 200, type: typeof(IEnumerable<UserAuthDto>))]
     public async Task<ActionResult<IEnumerable<UserAuthDto>>> GetAll()
     {
+        var isAdmin = User.IsInRole("Admin");
         var users = await _context.Users
             .AsNoTracking()
             .OrderBy(u => u.Name)
@@ -37,7 +38,7 @@ public class UsersController : ControllerBase
                 Name = user.Name,
                 Email = user.Email,
                 Role = user.Role.ToString(),
-                Cpf = user.Cpf
+                Cpf = isAdmin ? user.Cpf : string.Empty
             })
             .ToListAsync();
 
@@ -47,9 +48,15 @@ public class UsersController : ControllerBase
     [HttpGet("{id}")]
     [Authorize]
     [ProducesResponseType(statusCode: 200, type: typeof(UserAuthDto))]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<UserAuthDto>> GetById([FromRoute] Guid id)
     {
+        var isSelf = User.FindFirst(ClaimTypes.NameIdentifier)?.Value == id.ToString();
+        if (!isSelf && !User.IsInRole("Admin"))
+        {
+            return Forbid();
+        }
+
         var user = await _authService.GetUserByIdAsync(id);
         if (user == null) return NotFound(new { message = "Usuário não encontrado" });
 
@@ -66,10 +73,10 @@ public class UsersController : ControllerBase
     }
 
     [HttpPut("{id}")]
-    [Authorize]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType(statusCode: 200, type: typeof(UserAuthDto))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<UserAuthDto>> Update([FromRoute] Guid id, [FromBody] UpdateUserRequest req)
     {
         var user = await _context.Users.FirstOrDefaultAsync(u => u.Id == id);
@@ -109,6 +116,12 @@ public class UsersController : ControllerBase
         var cpfExists = await _context.Users.AnyAsync(u => u.Id != id && u.Cpf == cpf);
         if (cpfExists) return BadRequest(new { message = "CPF já existe" });
 
+        if (user.Role == UserRole.Admin && role != UserRole.Admin
+            && !await _context.Users.AnyAsync(u => u.Id != id && u.Role == UserRole.Admin))
+        {
+            return BadRequest(new { message = "O sistema precisa de pelo menos um Admin" });
+        }
+
         try
         {
             user.UpdateProfile(req.Name, email);
@@ -132,10 +145,10 @@ public class UsersController : ControllerBase
     }
 
     [HttpDelete("{id}")]
-    [Authorize]
+    [Authorize(Roles = "Admin")]
     [ProducesResponseType(statusCode: 204)]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     public async Task<IActionResult> Delete([FromRoute] Guid id)
     {
         var currentUserId = User?.FindFirst(ClaimTypes.NameIdentifier)?.Value;

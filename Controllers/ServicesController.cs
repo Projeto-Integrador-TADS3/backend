@@ -40,7 +40,7 @@ public class ServicesController : ControllerBase
 
     [HttpGet("{id}")]
     [ProducesResponseType(statusCode: 200, type: typeof(ServiceDto))]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<ServiceDto>> GetById([FromRoute] Guid id)
     {
         var service = await _context.Services
@@ -56,7 +56,7 @@ public class ServicesController : ControllerBase
     [HttpPost]
     [Authorize]
     [ProducesResponseType(statusCode: 201, type: typeof(ServiceDto))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<ServiceDto>> Create([FromBody] CreateServiceRequest req)
     {
         var isAdmin = User.IsInRole("Admin");
@@ -120,8 +120,8 @@ public class ServicesController : ControllerBase
     [HttpPut("{id}")]
     [Authorize]
     [ProducesResponseType(statusCode: 200, type: typeof(ServiceDto))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<ServiceDto>> Update([FromRoute] Guid id, [FromBody] UpdateServiceRequest req)
     {
         var entity = await _context.Services
@@ -150,9 +150,20 @@ public class ServicesController : ControllerBase
             else
             {
                 var deadlineDays = entity.Type == ServiceType.Externo ? entity.DeadlineDays : req.DeadlineDays;
-                var legacyPrice = req.Price;
-                entity.UpdateDetails(req.Description, legacyPrice, deadlineDays, req.Type);
-                ApplyPricing(entity, req.FinancialPrice, req.CommercialPrice, req.CommercialWeight, legacyPrice);
+                var hasPricing = req.Price.HasValue || req.FinancialPrice.HasValue
+                    || req.CommercialPrice.HasValue || req.CommercialWeight.HasValue;
+                if (hasPricing)
+                {
+                    var legacyPrice = req.Price ?? entity.Price;
+                    entity.UpdateDetails(req.Description, legacyPrice, deadlineDays, req.Type);
+                    ApplyPricing(entity, req.FinancialPrice, req.CommercialPrice, req.CommercialWeight, legacyPrice);
+                }
+                else
+                {
+                    entity.UpdateOperationalDetails(req.Description, deadlineDays);
+                    entity.UpdateType(req.Type);
+                }
+
                 if (req.RoleHours != null)
                 {
                     entity.ReplaceRoleHours(req.RoleHours.Select(x => (x.Role, x.Hours, x.HourlyRate)));
@@ -171,8 +182,8 @@ public class ServicesController : ControllerBase
     [HttpDelete("{id}")]
     [Authorize]
     [ProducesResponseType(statusCode: 204)]
-    [ProducesResponseType(statusCode: 404, type: typeof(ProblemDetails))]
-    [ProducesResponseType(statusCode: 400, type: typeof(ProblemDetails))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     public async Task<IActionResult> Delete([FromRoute] Guid id)
     {
         var entity = await _context.Services
@@ -218,7 +229,8 @@ public class ServicesController : ControllerBase
             BasePrice = PriceRedaction.Redact(service.BasePrice, User),
             FinancialPrice = PriceRedaction.Redact(service.FinancialPrice, User),
             CommercialPrice = PriceRedaction.Redact(service.CommercialPrice, User),
-            CommercialWeight = service.CommercialWeight,
+            CommercialWeight = PriceRedaction.CanSeePrices(User) ? service.CommercialWeight : null,
+            Version = service.Version,
             DeadlineDays = service.DeadlineDays,
             Type = service.Type,
             RoleHours = service.RoleHours
