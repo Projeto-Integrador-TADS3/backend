@@ -44,6 +44,8 @@ public class CommercialKpisDto
     [Money]
     public decimal AverageTicket { get; set; }
     public decimal AverageDaysToDecision { get; set; }
+    /// <summary>Média de dias entre a solicitação e a emissão; null sem data de solicitação no período.</summary>
+    public decimal? AverageResponseDays { get; set; }
     public int ActiveClients { get; set; }
     public int TotalEquipmentQuantity { get; set; }
 }
@@ -107,6 +109,8 @@ public class FollowUpDto
     public int DaysOpen { get; set; }
     [Money]
     public decimal TotalPrice { get; set; }
+    [Money]
+    public decimal FinalPrice { get; set; }
 }
 
 public class CommercialUserDto
@@ -178,6 +182,7 @@ public class ExecutionQueueItemDto
     public int SampleQuantity { get; set; }
     public decimal EngineerHours { get; set; }
     public decimal TechnicianHours { get; set; }
+    public List<DeliverableType> Deliverables { get; set; } = new();
 }
 
 public class EngineeringEquipmentDto

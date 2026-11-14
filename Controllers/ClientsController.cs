@@ -80,7 +80,8 @@ public class ClientsController : ControllerBase
                 ItemsCount = p.Items.Count,
                 p.TotalEquipmentQuantity,
                 p.TotalSampleQuantity,
-                p.TotalPrice
+                p.TotalPrice,
+                p.FinalPrice
             })
             .ToListAsync();
 
@@ -98,7 +99,7 @@ public class ClientsController : ControllerBase
                 AwaitingClient = proposals.Count(p => p.Stage == ProposalStage.AguardandoCliente),
                 InExecution = proposals.Count(p => p.Stage == ProposalStage.EmExecucao),
                 Completed = proposals.Count(p => p.Stage == ProposalStage.Concluida),
-                ApprovedValue = PriceRedaction.Redact(approved.Sum(p => p.TotalPrice), User),
+                ApprovedValue = PriceRedaction.Redact(approved.Sum(p => p.FinalPrice), User),
                 LastProposalAt = proposals.Count == 0 ? null : proposals.Max(p => p.CreatedAt)
             },
             Proposals = proposals.Select(p => new ClientProposalSummaryDto
@@ -115,7 +116,8 @@ public class ClientsController : ControllerBase
                 ItemsCount = p.ItemsCount,
                 TotalEquipmentQuantity = p.TotalEquipmentQuantity,
                 TotalSampleQuantity = p.TotalSampleQuantity,
-                TotalPrice = PriceRedaction.Redact(p.TotalPrice, User)
+                TotalPrice = PriceRedaction.Redact(p.TotalPrice, User),
+                FinalPrice = PriceRedaction.Redact(p.FinalPrice, User)
             }).ToList()
         });
     }
@@ -324,6 +326,7 @@ public class ClientsController : ControllerBase
             Address = company.Address,
             FullAddress = company.FullAddress,
             Notes = company.Notes,
+            DefaultPaymentTerms = company.DefaultPaymentTerms,
             Contacts = contacts,
             Version = company.Version,
             CreatedAt = company.CreatedAt,

@@ -15,7 +15,7 @@ using Utils;
 public class VersionsController : ControllerBase
 {
     private static readonly HashSet<string> AllowedEntities =
-        new(StringComparer.OrdinalIgnoreCase) { "Equipment", "Service", "CriticalAnalysis", "Client", "Manufacturer" };
+        new(StringComparer.OrdinalIgnoreCase) { "Equipment", "Service", "CriticalAnalysis", "Client", "Manufacturer", "CertificationBody" };
 
     private readonly AppDbContext _context;
 
@@ -33,7 +33,7 @@ public class VersionsController : ControllerBase
     {
         if (string.IsNullOrWhiteSpace(entityName) || !AllowedEntities.TryGetValue(entityName, out var normalized))
         {
-            return BadRequest(new { message = "Entidade inválida. Use Equipment, Service, CriticalAnalysis, Client ou Manufacturer." });
+            return BadRequest(new { message = "Entidade inválida. Use Equipment, Service, CriticalAnalysis, Client, Manufacturer ou CertificationBody." });
         }
 
         if (entityId == Guid.Empty)

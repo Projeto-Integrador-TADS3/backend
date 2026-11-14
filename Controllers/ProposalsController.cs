@@ -64,6 +64,7 @@ public class ProposalsController : ControllerBase
             {
                 p.Status,
                 p.TotalPrice,
+                p.FinalPrice,
                 p.TotalEquipmentQuantity,
                 p.TotalSampleQuantity,
                 EngineerHours = p.Items.Sum(i => (decimal?)i.EngineerHours) ?? 0m,
@@ -105,7 +106,8 @@ public class ProposalsController : ControllerBase
                 EngineerHours = totalsRows.Sum(r => r.EngineerHours),
                 TechnicianHours = totalsRows.Sum(r => r.TechnicianHours),
                 TotalPrice = PriceRedaction.Redact(totalsRows.Sum(r => r.TotalPrice), User),
-                ApprovedPrice = PriceRedaction.Redact(totalsRows.Where(r => r.Status == ProposalStatus.Aprovada).Sum(r => r.TotalPrice), User)
+                FinalPrice = PriceRedaction.Redact(totalsRows.Sum(r => r.FinalPrice), User),
+                ApprovedPrice = PriceRedaction.Redact(totalsRows.Where(r => r.Status == ProposalStatus.Aprovada).Sum(r => r.FinalPrice), User)
             }
         });
     }

@@ -17,7 +17,7 @@ public sealed class ClientFacingAttribute : Attribute;
 public static class MoneySerialization
 {
     private static readonly Regex MoneyLikeName = new(
-        "(price|value|revenue|ticket|spent|subtotal|linetotal|rate|weight)",
+        "(price|value|revenue|ticket|spent|subtotal|linetotal|rate|weight|discount|amount)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     public static Action<JsonTypeInfo> HideMoneyFor(IHttpContextAccessor accessor) => typeInfo =>

@@ -11,7 +11,7 @@ public static class PriceRedaction
     public static decimal? Redact(decimal value, ClaimsPrincipal user) =>
         CanSeePrices(user) ? value : null;
 
-    private static readonly string[] SensitiveKeyParts = ["price", "rate", "revenue", "total", "weight"];
+    private static readonly string[] SensitiveKeyParts = ["price", "rate", "revenue", "total", "weight", "discount", "payment"];
 
     public static JsonNode? RedactSnapshot(JsonNode? node, ClaimsPrincipal user)
     {

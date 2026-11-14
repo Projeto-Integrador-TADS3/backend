@@ -22,6 +22,7 @@ public class CreateClientRequest
     public string? State { get; set; }
     public string? Address { get; set; }
     public string? Notes { get; set; }
+    public string? DefaultPaymentTerms { get; set; }
     public List<ContactRequest>? Contacts { get; set; }
 
     public CompanyDetails ToDetails() => new(
@@ -42,5 +43,6 @@ public class CreateClientRequest
         City,
         State,
         Address,
-        Notes);
+        Notes,
+        DefaultPaymentTerms);
 }

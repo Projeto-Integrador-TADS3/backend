@@ -39,7 +39,7 @@ public class RoleDashboardService
         }
 
         var monthlyRows = await InRange(undated, start ?? MonthsAgoUtc(11, end), end)
-            .Select(p => new { p.CreatedAt, p.Status, p.TotalPrice })
+            .Select(p => new { p.CreatedAt, p.Status, p.FinalPrice })
             .ToListAsync();
         var byMonth = monthlyRows.ToLookup(r => BrazilTime.MonthKey(r.CreatedAt));
         dto.Monthly = BuildMonths(start, end)
@@ -53,8 +53,8 @@ public class RoleDashboardService
                     Issued = month.Count,
                     Approved = month.Count(r => r.Status == ProposalStatus.Aprovada),
                     Rejected = month.Count(r => r.Status == ProposalStatus.Reprovada),
-                    IssuedValue = month.Sum(r => r.TotalPrice),
-                    ApprovedValue = month.Where(r => r.Status == ProposalStatus.Aprovada).Sum(r => r.TotalPrice)
+                    IssuedValue = month.Sum(r => r.FinalPrice),
+                    ApprovedValue = month.Where(r => r.Status == ProposalStatus.Aprovada).Sum(r => r.FinalPrice)
                 };
             })
             .ToList();
@@ -107,7 +107,8 @@ public class RoleDashboardService
             Stage = r.Stage,
             CreatedAt = r.CreatedAt,
             DaysOpen = (today - BrazilTime.ToLocal(r.CreatedAt).Date).Days,
-            TotalPrice = r.TotalPrice
+            TotalPrice = r.TotalPrice,
+            FinalPrice = r.FinalPrice
         }).ToList();
 
         if (includeByUser)
@@ -121,8 +122,8 @@ public class RoleDashboardService
                     Proposals = g.Count(),
                     Approved = g.Count(p => p.Status == ProposalStatus.Aprovada),
                     Rejected = g.Count(p => p.Status == ProposalStatus.Reprovada),
-                    TotalValue = g.Sum(p => p.TotalPrice),
-                    ApprovedValue = g.Sum(p => p.Status == ProposalStatus.Aprovada ? p.TotalPrice : 0m)
+                    TotalValue = g.Sum(p => p.FinalPrice),
+                    ApprovedValue = g.Sum(p => p.Status == ProposalStatus.Aprovada ? p.FinalPrice : 0m)
                 })
                 .ToListAsync();
             dto.ByUser = users
@@ -206,7 +207,8 @@ public class RoleDashboardService
                     EquipmentQuantity = r.TotalEquipmentQuantity,
                     SampleQuantity = r.TotalSampleQuantity,
                     EngineerHours = r.EngineerHours,
-                    TechnicianHours = r.TechnicianHours
+                    TechnicianHours = r.TechnicianHours,
+                    Deliverables = ProposalModel.ParseDeliverables(r.DeliverableCodes).ToList()
                 })
                 .OrderBy(q => q.DaysRemaining ?? int.MaxValue)
                 .ToList()
@@ -292,7 +294,7 @@ public class RoleDashboardService
             {
                 Status = g.Key,
                 Count = g.Count(),
-                Value = g.Sum(p => p.TotalPrice),
+                Value = g.Sum(p => p.FinalPrice),
                 Quantity = g.Sum(p => p.TotalEquipmentQuantity)
             })
             .ToListAsync();
@@ -301,6 +303,12 @@ public class RoleDashboardService
             .Select(p => (double?)EF.Functions.DateDiffMinute(p.CreatedAt, p.DecidedAt!.Value))
             .AverageAsync();
         var activeClients = await query.Select(p => p.CompanyId).Distinct().CountAsync();
+        var responseDays = (await query
+                .Where(p => p.RequestedAt != null)
+                .Select(p => new { p.RequestedAt, p.OriginalIssuedAt })
+                .ToListAsync())
+            .Select(r => ProposalModel.ComputeResponseDays(r.RequestedAt, r.OriginalIssuedAt) ?? 0)
+            .ToList();
 
         var approved = byStatus.FirstOrDefault(s => s.Status == ProposalStatus.Aprovada);
         var rejected = byStatus.FirstOrDefault(s => s.Status == ProposalStatus.Reprovada);
@@ -321,6 +329,7 @@ public class RoleDashboardService
             RejectedValue = rejected?.Value ?? 0m,
             AverageTicket = total == 0 ? 0m : Math.Round(totalValue / total, 2),
             AverageDaysToDecision = averageMinutesToDecision is { } minutes ? Math.Round((decimal)(minutes / 1440d), 1) : 0m,
+            AverageResponseDays = responseDays.Count == 0 ? null : Math.Round((decimal)responseDays.Average(), 1),
             ActiveClients = activeClients,
             TotalEquipmentQuantity = byStatus.Sum(s => s.Quantity)
         };
@@ -336,8 +345,8 @@ public class RoleDashboardService
                 Proposals = g.Count(),
                 Approved = g.Count(p => p.Status == ProposalStatus.Aprovada),
                 Rejected = g.Count(p => p.Status == ProposalStatus.Reprovada),
-                TotalValue = g.Sum(p => p.TotalPrice),
-                ApprovedValue = g.Sum(p => p.Status == ProposalStatus.Aprovada ? p.TotalPrice : 0m),
+                TotalValue = g.Sum(p => p.FinalPrice),
+                ApprovedValue = g.Sum(p => p.Status == ProposalStatus.Aprovada ? p.FinalPrice : 0m),
                 LastProposalAt = g.Max(p => p.CreatedAt)
             })
             .OrderByDescending(c => c.ApprovedValue)

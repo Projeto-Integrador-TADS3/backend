@@ -63,6 +63,24 @@ public static class ProposalMapper
             TotalPrice = Money(proposal.TotalPrice),
             TotalEquipmentQuantity = proposal.TotalEquipmentQuantity,
             TotalSampleQuantity = proposal.TotalSampleQuantity,
+            LaboratoryId = proposal.LaboratoryId,
+            LaboratoryName = proposal.LaboratoryName,
+            RequestedAt = proposal.RequestedAt,
+            ResponseDays = proposal.ResponseDays,
+            Language = proposal.Language,
+            ResultLanguage = proposal.ResultLanguage,
+            CertificationBody = ToDto(proposal.CertificationBody),
+            Deliverables = proposal.Deliverables.ToList(),
+            InternalValue = Money(proposal.InternalValue),
+            SubcontractedValue = Money(proposal.SubcontractedValue),
+            DiscountType = canSeePrices ? proposal.DiscountType : null,
+            DiscountValue = Money(proposal.DiscountValue),
+            DiscountAmount = Money(proposal.DiscountAmount),
+            FinalPrice = Money(proposal.FinalPrice),
+            PaymentMethod = canSeePrices ? proposal.PaymentMethod : null,
+            Installments = canSeePrices ? proposal.Installments : null,
+            PaymentNotes = canSeePrices ? proposal.PaymentNotes : null,
+            PaymentTermsText = canSeePrices ? proposal.PaymentTermsText : null,
             Items = proposal.Items
                 .OrderBy(i => i.Order)
                 .Select(item => new ProposalItemDto
@@ -167,9 +185,28 @@ public static class ProposalMapper
             MaxDeadlineDays = r.MaxDeadlineDays,
             ExpectedDeliveryAt = r.ExpectedDeliveryAt,
             AgeDays = Math.Max(0, ((closedAt.HasValue ? BrazilTime.ToLocal(closedAt.Value).Date : today) - created).Days),
-            TotalPrice = PriceRedaction.Redact(r.TotalPrice, user)
+            LaboratoryName = r.LaboratoryName,
+            CertificationBodyName = r.CertificationBodyName,
+            Deliverables = ProposalModel.ParseDeliverables(r.DeliverableCodes).ToList(),
+            RequestedAt = r.RequestedAt,
+            ResponseDays = ProposalModel.ComputeResponseDays(r.RequestedAt, r.OriginalIssuedAt),
+            TotalPrice = PriceRedaction.Redact(r.TotalPrice, user),
+            FinalPrice = PriceRedaction.Redact(r.FinalPrice, user)
         };
     }
+
+    public static ProposalCertificationBodyDto? ToDto(ProposalCertificationBodySnapshot? body) => body == null
+        ? null
+        : new ProposalCertificationBodyDto
+        {
+            Id = body.Id,
+            Name = body.Name,
+            Type = body.Type,
+            ContactName = body.ContactName,
+            ContactEmail = body.ContactEmail,
+            ContactPhone = body.ContactPhone,
+            Reference = body.Reference
+        };
 
     public static ProposalRevisionSummaryDto ToRevisionSummary(ProposalModel p, ClaimsPrincipal user) => new()
     {
@@ -183,6 +220,7 @@ public static class ProposalMapper
         CreatedAt = p.CreatedAt,
         UserName = p.User?.Name ?? string.Empty,
         SupersededAt = p.SupersededAt,
-        TotalPrice = PriceRedaction.Redact(p.TotalPrice, user)
+        TotalPrice = PriceRedaction.Redact(p.TotalPrice, user),
+        FinalPrice = PriceRedaction.Redact(p.FinalPrice, user)
     };
 }

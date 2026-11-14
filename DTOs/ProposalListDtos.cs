@@ -36,8 +36,15 @@ public class ProposalListItemDto
     public int MaxDeadlineDays { get; set; }
     public DateTime? ExpectedDeliveryAt { get; set; }
     public int AgeDays { get; set; }
+    public string LaboratoryName { get; set; } = string.Empty;
+    public string CertificationBodyName { get; set; } = string.Empty;
+    public List<DeliverableType> Deliverables { get; set; } = new();
+    public DateOnly? RequestedAt { get; set; }
+    public int? ResponseDays { get; set; }
     [Money]
     public decimal? TotalPrice { get; set; }
+    [Money]
+    public decimal? FinalPrice { get; set; }
 }
 
 public class ProposalListTotalsDto
@@ -52,6 +59,10 @@ public class ProposalListTotalsDto
     public decimal TechnicianHours { get; set; }
     [Money]
     public decimal? TotalPrice { get; set; }
+    /// <summary>Soma dos valores finais (com desconto).</summary>
+    [Money]
+    public decimal? FinalPrice { get; set; }
+    /// <summary>Soma dos valores finais das aprovadas.</summary>
     [Money]
     public decimal? ApprovedPrice { get; set; }
 }

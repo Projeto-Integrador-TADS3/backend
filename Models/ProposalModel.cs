@@ -43,7 +43,7 @@ public record ProposalClientSnapshot(
     }
 }
 
-public class ProposalModel : BaseModel
+public partial class ProposalModel : BaseModel
 {
     public Guid CompanyId { get; private set; }
     public CompanyModel? Company { get; private set; }
@@ -57,6 +57,8 @@ public class ProposalModel : BaseModel
     public DateTime? DecidedAt { get; private set; }
     public int MaxDeadlineDays { get; private set; }
     public DateTime? ExpectedDeliveryAt { get; private set; }
+    /// <summary>Emissão da Rev.00; as revisões herdam. Base do tempo de resposta.</summary>
+    public DateTime OriginalIssuedAt { get; private set; }
     public string Notes { get; private set; } = string.Empty;
 
     public int Revision { get; private set; }
@@ -105,7 +107,8 @@ public class ProposalModel : BaseModel
         string? notes,
         int revision = 0,
         Guid? previousRevisionId = null,
-        string? revisionReason = null)
+        string? revisionReason = null,
+        DateTime? originalIssuedAt = null)
     {
         SetCompanyId(companyId);
         SetUserId(userId);
@@ -123,6 +126,7 @@ public class ProposalModel : BaseModel
         Status = ProposalStatus.Emitida;
         Stage = ProposalStage.EmAnalise;
         TotalPrice = 0m;
+        OriginalIssuedAt = originalIssuedAt ?? CreatedAt;
     }
 
     private ProposalModel()
@@ -158,6 +162,14 @@ public class ProposalModel : BaseModel
         TotalEquipmentQuantity = Items.Sum(x => x.EquipmentQuantity);
         TotalSampleQuantity = Items.Sum(x => x.SampleQuantity);
         MaxDeadlineDays = Items.SelectMany(x => x.Services).Select(s => s.DeadlineDays).DefaultIfEmpty(0).Max();
+
+        var lines = Items.SelectMany(x => x.Services).ToList();
+        InternalValue = lines.Where(s => s.Type == ServiceType.Interno).Sum(s => s.LineTotal);
+        SubcontractedValue = lines.Where(s => s.Type == ServiceType.Externo).Sum(s => s.LineTotal);
+        DiscountAmount = DiscountType == DiscountType.Percentual
+            ? Math.Round(TotalPrice * DiscountValue / 100m, 2, MidpointRounding.AwayFromZero)
+            : Math.Min(DiscountValue, TotalPrice);
+        FinalPrice = TotalPrice - DiscountAmount;
         Touch();
     }
 

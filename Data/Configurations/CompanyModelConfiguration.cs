@@ -31,6 +31,7 @@ public class CompanyModelConfiguration : IEntityTypeConfiguration<CompanyModel>
         builder.Property(x => x.City).IsRequired().HasMaxLength(120);
         builder.Property(x => x.State).IsRequired().HasMaxLength(2);
         builder.Property(x => x.Notes).IsRequired().HasColumnType("longtext");
+        builder.Property(x => x.DefaultPaymentTerms).IsRequired().HasMaxLength(300).HasDefaultValue(string.Empty);
         builder.Property(x => x.Version).IsRequired().HasDefaultValue(1);
 
         builder.Ignore(x => x.FullAddress);

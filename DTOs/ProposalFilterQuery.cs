@@ -14,6 +14,10 @@ public class ProposalFilterQuery
     public int? Month { get; set; }
     public string? Search { get; set; }
     public Guid? EquipmentId { get; set; }
+    public Guid? LaboratoryId { get; set; }
+    public Guid? CertificationBodyId { get; set; }
+    /// <summary>Repetível: propostas que têm todos os entregáveis informados.</summary>
+    public List<DeliverableType>? Deliverable { get; set; }
     public bool IncludeSuperseded { get; set; }
 
     public string? Validate()

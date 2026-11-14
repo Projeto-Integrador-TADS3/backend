@@ -1,5 +1,7 @@
 namespace DTOs;
 
+using Utils;
+
 public class ClientDto
 {
     public Guid Id { get; set; }
@@ -22,6 +24,9 @@ public class ClientDto
     public string Address { get; set; } = string.Empty;
     public string FullAddress { get; set; } = string.Empty;
     public string Notes { get; set; } = string.Empty;
+    /// <summary>Condição comercial: omitida para quem não vê valores.</summary>
+    [Money]
+    public string? DefaultPaymentTerms { get; set; }
     public IEnumerable<ContactDto> Contacts { get; set; } = [];
     public int Version { get; set; }
     public DateTime CreatedAt { get; set; }

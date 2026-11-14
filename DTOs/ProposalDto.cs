@@ -89,6 +89,17 @@ public class ProposalClientSnapshotDto
     public ProposalContactSnapshotDto? Contact { get; set; }
 }
 
+public class ProposalCertificationBodyDto
+{
+    public Guid Id { get; set; }
+    public string Name { get; set; } = string.Empty;
+    public CertificationBodyType Type { get; set; }
+    public string ContactName { get; set; } = string.Empty;
+    public string ContactEmail { get; set; } = string.Empty;
+    public string ContactPhone { get; set; } = string.Empty;
+    public string Reference { get; set; } = string.Empty;
+}
+
 public class ProposalEventDto
 {
     public Guid Id { get; set; }
@@ -127,6 +138,37 @@ public class ProposalDto
     public decimal? TotalPrice { get; set; }
     public int TotalEquipmentQuantity { get; set; }
     public int TotalSampleQuantity { get; set; }
+
+    public Guid? LaboratoryId { get; set; }
+    public string LaboratoryName { get; set; } = string.Empty;
+    public DateOnly? RequestedAt { get; set; }
+    public int? ResponseDays { get; set; }
+    public ProposalLanguage Language { get; set; }
+    public ProposalLanguage ResultLanguage { get; set; }
+    public ProposalCertificationBodyDto? CertificationBody { get; set; }
+    public List<DeliverableType> Deliverables { get; set; } = new();
+
+    [Money]
+    public decimal? InternalValue { get; set; }
+    [Money]
+    public decimal? SubcontractedValue { get; set; }
+    [Money]
+    public DiscountType? DiscountType { get; set; }
+    [Money]
+    public decimal? DiscountValue { get; set; }
+    [Money]
+    public decimal? DiscountAmount { get; set; }
+    [Money]
+    public decimal? FinalPrice { get; set; }
+    [Money]
+    public PaymentMethod? PaymentMethod { get; set; }
+    [Money]
+    public int? Installments { get; set; }
+    [Money]
+    public string? PaymentNotes { get; set; }
+    [Money]
+    public string? PaymentTermsText { get; set; }
+
     public List<ProposalItemDto> Items { get; set; } = new();
     public List<ProposalEventDto> Events { get; set; } = new();
     public ProposalEditLockDto? EditLock { get; set; }
@@ -146,4 +188,6 @@ public class ProposalRevisionSummaryDto
     public DateTime? SupersededAt { get; set; }
     [Money]
     public decimal? TotalPrice { get; set; }
+    [Money]
+    public decimal? FinalPrice { get; set; }
 }
