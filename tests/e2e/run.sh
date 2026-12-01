@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Uso:  ./tests/e2e/run.sh            (todas as baterias)
-#       ./tests/e2e/run.sh seguranca  (só uma: legado | paineis | seguranca | trava | planilha)
+#       ./tests/e2e/run.sh seguranca  (só uma: legado | paineis | seguranca | trava | planilha | documento | fotos | seed)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -41,8 +41,8 @@ start_api() {
   else
     docker run -d --name "$API" --network "$NET" -p "$PORT:5000" -v "$BACKEND":/src -w /src \
       -v easy-e2e-nuget:/root/.nuget/packages -e ASPNETCORE_ENVIRONMENT=Development -e ASPNETCORE_URLS=http://+:5000 \
-      -e "ConnectionStrings__DefaultConnection=$CONN" -e AWS_ACCESS_KEY_ID=x -e AWS_SECRET_ACCESS_KEY=x \
-      -e Aws__BucketName=e2e -e ProposalLocks__LeaseSeconds="$LOCK_LEASE" "$SDK" dotnet run --no-launch-profile >/dev/null
+      -e "ConnectionStrings__DefaultConnection=$CONN" -e Storage__Provider=Local -e Storage__LocalPath=/tmp/easy-e2e-storage \
+      -e ProposalLocks__LeaseSeconds="$LOCK_LEASE" "$SDK" dotnet run --no-launch-profile >/dev/null
   fi
   for _ in $(seq 1 120); do curl -sf "$E2E_API/api/health/check" >/dev/null && return; sleep 3; done
   echo "API não subiu"; docker logs --tail 50 "$API"; exit 1
@@ -89,6 +89,27 @@ run_planilha() {
   python3 -I "$HERE/test_planilha.py"
 }
 
+run_documento() {
+  echo "== Documento da proposta"
+  reset_db; start_api
+  python3 -I "$HERE/bootstrap_users.py" >/dev/null
+  python3 -I "$HERE/test_documento.py"
+}
+
+run_fotos() {
+  echo "== Fotos de equipamento (armazenamento local)"
+  reset_db; start_api
+  python3 -I "$HERE/bootstrap_users.py" >/dev/null
+  python3 -I "$HERE/test_fotos.py"
+}
+
+run_seed() {
+  echo "== Seed de demonstração"
+  reset_db; start_api
+  python3 -I "$HERE/bootstrap_users.py" >/dev/null
+  python3 -I "$HERE/test_seed.py"
+}
+
 run_seguranca() {
   echo "== Segurança"
   reset_db; start_api
@@ -101,7 +122,10 @@ case "$ONLY" in
   seguranca) run_seguranca ;;
   trava) run_trava ;;
   planilha) run_planilha ;;
-  "") run_legacy; run_paineis; run_seguranca; run_trava; run_planilha ;;
-  *) echo "Bateria desconhecida: $ONLY (use legado | paineis | seguranca | trava | planilha)"; exit 2 ;;
+  documento) run_documento ;;
+  fotos) run_fotos ;;
+  seed) run_seed ;;
+  "") run_legacy; run_paineis; run_seguranca; run_trava; run_planilha; run_documento; run_fotos; run_seed ;;
+  *) echo "Bateria desconhecida: $ONLY (use legado | paineis | seguranca | trava | planilha | documento | fotos | seed)"; exit 2 ;;
 esac
 echo "Todas as baterias passaram."

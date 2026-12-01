@@ -84,7 +84,9 @@ BEGIN
     ClientName, ClientTradeName, ClientCnpj, ClientStateRegistration, ClientMunicipalRegistration,
     ClientEmail, ClientPhone, ClientFullAddress, ClientCity, ClientState, ClientVersion,
     ContactId, ContactName, ContactEmail, ContactPhone, ContactRole,
-    TotalEquipmentQuantity, TotalSampleQuantity, MaxDeadlineDays, CreatedAt, UpdatedAt)
+    TotalEquipmentQuantity, TotalSampleQuantity, MaxDeadlineDays, CreatedAt, UpdatedAt,
+    OriginalIssuedAt, Language, ResultLanguage, RequestedAt, DeliverableCodes,
+    DiscountType, DiscountValue, PaymentMethod, Installments, PaymentTermsText, LaboratoryId, LaboratoryName)
   SELECT
     sp.Id, c.Id, owner_id,
     CONCAT('v', YEAR(sp.CreatedAt), '-', LPAD(sp.N, 4, '0'), '-carga'), 0, sp.Status, sp.Stage, 0, '', '',
@@ -96,7 +98,17 @@ BEGIN
                  IF(c.ZipCode = '', NULL, CONCAT('CEP ', c.ZipCode)))),
     c.City, c.State, c.Version,
     ct.Id, COALESCE(ct.Name, ''), COALESCE(ct.Email, ''), COALESCE(ct.Phone, ''), COALESCE(ct.Role, ''),
-    0, 0, 0, sp.CreatedAt, NULL
+    0, 0, 0, sp.CreatedAt, NULL,
+    sp.CreatedAt, 'Portugues', 'Portugues', DATE(DATE_SUB(sp.CreatedAt, INTERVAL 1 + (sp.N MOD 5) DAY)),
+    CASE sp.N MOD 4 WHEN 0 THEN '' WHEN 1 THEN ',1,' WHEN 2 THEN ',2,' ELSE ',1,3,' END,
+    'Percentual', (sp.N MOD 4) * 2.5,
+    CASE sp.N MOD 3 WHEN 0 THEN 'AVista' WHEN 1 THEN 'Parcelado' ELSE 'ConformeCadastro' END,
+    IF(sp.N MOD 3 = 1, 2 + (sp.N MOD 5), NULL),
+    CASE sp.N MOD 3 WHEN 0 THEN 'À vista'
+                    WHEN 1 THEN CONCAT('Parcelado em ', 2 + (sp.N MOD 5), ' vezes')
+                    ELSE COALESCE(NULLIF(c.DefaultPaymentTerms, ''), 'À vista') END,
+    (SELECT l.Id FROM Laboratories l WHERE l.IsActive = 1 ORDER BY l.CreatedAt LIMIT 1),
+    COALESCE((SELECT l.Name FROM Laboratories l WHERE l.IsActive = 1 ORDER BY l.CreatedAt LIMIT 1), '')
   FROM SeedProposal sp
   JOIN Companies c ON c.Id = sp.CompanyId
   LEFT JOIN (
@@ -151,6 +163,14 @@ BEGIN
       p.DecidedAt = IF(sp.DecisionAfterDays IS NULL, NULL, DATE_ADD(p.CreatedAt, INTERVAL sp.DecisionAfterDays DAY)),
       p.ApprovedAt = IF(sp.Status = 'Aprovada', DATE_ADD(p.CreatedAt, INTERVAL sp.DecisionAfterDays DAY), NULL),
       p.UpdatedAt = IF(sp.DecisionAfterDays IS NULL, NULL, DATE_ADD(p.CreatedAt, INTERVAL sp.DecisionAfterDays DAY));
+
+  -- Valor interno/subcontratado, desconto e valor final (mesmas contas do sistema).
+  UPDATE Proposals p
+  SET p.InternalValue = COALESCE((SELECT SUM(ps.LineTotal) FROM ProposalServices ps WHERE ps.ProposalId = p.Id AND ps.Type = 'Interno'), 0),
+      p.SubcontractedValue = COALESCE((SELECT SUM(ps.LineTotal) FROM ProposalServices ps WHERE ps.ProposalId = p.Id AND ps.Type = 'Externo'), 0),
+      p.DiscountAmount = IF(p.DiscountType = 'Percentual', ROUND(p.TotalPrice * p.DiscountValue / 100, 2), LEAST(p.DiscountValue, p.TotalPrice)),
+      p.FinalPrice = p.TotalPrice - p.DiscountAmount
+  WHERE p.Id LIKE '61000000-%';
 
   UPDATE Proposals p
   SET p.ExpectedDeliveryAt = DATE_ADD(p.ApprovedAt, INTERVAL p.MaxDeadlineDays DAY)

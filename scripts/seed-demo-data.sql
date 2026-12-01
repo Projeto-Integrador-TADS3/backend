@@ -18,8 +18,18 @@ BEGIN
       SET MESSAGE_TEXT = 'Crie o usuario Admin inicial antes de rodar o seed (veja o README).';
   END IF;
 
+  -- As propostas de exemplo usam os códigos v<ano>-0001 a -0014. Em um banco que já tem propostas reais com esses
+  -- códigos o carregamento colidiria no meio; melhor recusar antes, com a explicação.
+  IF EXISTS (SELECT 1 FROM Proposals
+             WHERE Id NOT LIKE '60000000-%'
+               AND Code REGEXP CONCAT('^v', YEAR(now_utc), '-00(0[1-9]|1[0-4])-serv-crv$')) THEN
+    SIGNAL SQLSTATE '45000'
+      SET MESSAGE_TEXT = 'O banco ja tem propostas com os codigos 0001 a 0014. Use um banco vazio ou so o seed de volume (--volume).';
+  END IF;
+
   START TRANSACTION;
 
+  UPDATE Proposals SET PreviousRevisionId = NULL, SupersededByProposalId = NULL WHERE Id LIKE '60000000-%';
   DELETE FROM Proposals WHERE Id LIKE '60000000-%';
 
   INSERT INTO Manufacturers (Id, Name, Version, CreatedAt, UpdatedAt) VALUES
@@ -115,22 +125,58 @@ BEGIN
   ('b0000000-0000-0000-0000-000000000003', '50000000-0000-0000-0000-000000000015', 'Engenheiro', 12, 180, now_utc, NULL),
   ('b0000000-0000-0000-0000-000000000004', '50000000-0000-0000-0000-000000000015', 'Técnico', 6, 140, now_utc, NULL);
 
+  INSERT INTO Laboratories (Id, Name, IsActive, CreatedAt, UpdatedAt) VALUES
+  ('e0000000-0000-0000-0000-000000000001', 'Laboratório Demo - Matriz', 1, now_utc, NULL)
+  ON DUPLICATE KEY UPDATE Name = VALUES(Name), IsActive = VALUES(IsActive);
+
+  INSERT INTO CertificationBodies (Id, Name, Type, Email, Phone, IsActive, Version, CreatedAt, UpdatedAt) VALUES
+  ('f0000000-0000-0000-0000-000000000001', 'OCP Exemplo Certificações', 'OCP', 'solicitacoes@ocpexemplo.com.br', '(11) 3000-1100', 1, 1, now_utc, NULL),
+  ('f0000000-0000-0000-0000-000000000002', 'Instituto Exemplo de Avaliação', 'Outro', 'contato@institutoexemplo.com.br', '(21) 3000-2200', 1, 1, now_utc, NULL)
+  ON DUPLICATE KEY UPDATE Name = VALUES(Name), Type = VALUES(Type), Email = VALUES(Email), Phone = VALUES(Phone), IsActive = VALUES(IsActive);
+
+  -- Modelo da proposta (dados da empresa, textos padrão e responsáveis técnicos). Só cria se ainda não
+  -- existir um: nunca sobrescreve o que o Admin já configurou. TextsJson vazio = textos padrão do sistema.
+  INSERT INTO ProposalDocumentSettings (Id, LegalName, TradeName, Cnpj, StateRegistration, Address, Phone, Email, Website,
+                                        Accreditation, ValidityDays, TextsJson, SignatoriesJson, UpdatedByName,
+                                        CreatedAt, UpdatedAt, LogoSha256, Version)
+  SELECT 'd0000000-0000-0000-0000-000000000001', 'Laboratório Demo de Metrologia Ltda', 'Laboratório Demo', '11.222.333/0001-81', '',
+         'Rua Exemplo, 100 - Centro - São Paulo/SP - CEP 01000-000', '(11) 3000-0000', 'comercial@labdemo.com.br', 'labdemo.com.br',
+         'Laboratório de calibração e ensaios (dados de demonstração)', 30, '',
+         '[{"name":"Rafael Costa","title":"Responsável técnico","registration":"CREA 123456/SP"},{"name":"Marina Alves","title":"Gerente comercial","registration":""}]',
+         'Seed', now_utc, NULL, '', 1
+  FROM DUAL WHERE NOT EXISTS (SELECT 1 FROM ProposalDocumentSettings);
+
+  -- Linha vazia (criada ao abrir a tela do modelo sem configurar) conta como não configurada: preenche com os dados
+  -- de exemplo e refaz o histórico. Um modelo já configurado (nome e CNPJ) nunca é tocado.
+  DELETE v FROM EntityVersions v
+    JOIN ProposalDocumentSettings s ON s.Id = v.EntityId
+   WHERE v.EntityName = 'ProposalDocumentSettings' AND s.LegalName = '' AND s.Cnpj = '';
+  UPDATE ProposalDocumentSettings
+     SET LegalName = 'Laboratório Demo de Metrologia Ltda', TradeName = 'Laboratório Demo', Cnpj = '11.222.333/0001-81',
+         Address = 'Rua Exemplo, 100 - Centro - São Paulo/SP - CEP 01000-000', Phone = '(11) 3000-0000',
+         Email = 'comercial@labdemo.com.br', Website = 'labdemo.com.br',
+         Accreditation = 'Laboratório de calibração e ensaios (dados de demonstração)', ValidityDays = 30,
+         SignatoriesJson = '[{"name":"Rafael Costa","title":"Responsável técnico","registration":"CREA 123456/SP"},{"name":"Marina Alves","title":"Gerente comercial","registration":""}]',
+         UpdatedByName = 'Seed', UpdatedAt = now_utc, Version = 1
+   WHERE LegalName = '' AND Cnpj = '';
+
   INSERT INTO Companies (Id, Name, TradeName, Cnpj, StateRegistration, MunicipalRegistration, Email, Phone, Website, Segment,
-                         ZipCode, Street, Number, Complement, District, City, State, Address, Notes, Version, CreatedAt, UpdatedAt) VALUES
+                         ZipCode, Street, Number, Complement, District, City, State, Address, Notes, DefaultPaymentTerms, Version, CreatedAt, UpdatedAt) VALUES
   ('30000000-0000-0000-0000-000000000001', 'Atlas Energia Ltda', 'Atlas Energia', '12.345.678/0001-10', '110.042.490.114', '', 'contato@atlasenergia.com.br', '(11) 4002-1000', 'atlasenergia.com.br', 'Energia',
-   '01310-100', 'Av. Paulista', '1000', '12º andar', 'Bela Vista', 'São Paulo', 'SP', '', 'Cliente estratégico: prioridade em janelas noturnas.', 1, now_utc, NULL),
+   '01310-100', 'Av. Paulista', '1000', '12º andar', 'Bela Vista', 'São Paulo', 'SP', '', 'Cliente estratégico: prioridade em janelas noturnas.', '30 dias após a emissão da nota fiscal', 1, now_utc, NULL),
   ('30000000-0000-0000-0000-000000000002', 'Norte Cloud Services S.A.', 'Norte Cloud', '23.456.789/0001-20', '', '', 'compras@nortecloud.com.br', '(21) 4002-2000', 'nortecloud.com.br', 'Tecnologia',
-   '20011-000', 'Rua da Assembleia', '88', '', 'Centro', 'Rio de Janeiro', 'RJ', '', '', 1, now_utc, NULL),
+   '20011-000', 'Rua da Assembleia', '88', '', 'Centro', 'Rio de Janeiro', 'RJ', '', '', 'Boleto em 28 dias', 1, now_utc, NULL),
   ('30000000-0000-0000-0000-000000000003', 'Logix Transportes Ltda', 'Logix', '34.567.890/0001-30', '062.307.904.0081', '', 'ti@logix.com.br', '(31) 4002-3000', 'logix.com.br', 'Logística',
-   '30130-000', 'Av. Amazonas', '2300', '', 'Centro', 'Belo Horizonte', 'MG', '', '', 1, now_utc, NULL),
+   '30130-000', 'Av. Amazonas', '2300', '', 'Centro', 'Belo Horizonte', 'MG', '', '', '45 dias após a emissão da nota fiscal', 1, now_utc, NULL),
   ('30000000-0000-0000-0000-000000000004', 'Hospital Viva Mais S.A.', 'Hospital Viva Mais', '45.678.901/0001-40', '', '1.234.567', 'engenharia@vivamais.com.br', '(41) 4002-4000', 'vivamais.com.br', 'Saúde',
-   '80020-310', 'Rua XV de Novembro', '650', '', 'Centro', 'Curitiba', 'PR', '', 'Acesso às áreas técnicas exige agendamento com 48 h.', 1, now_utc, NULL),
+   '80020-310', 'Rua XV de Novembro', '650', '', 'Centro', 'Curitiba', 'PR', '', 'Acesso às áreas técnicas exige agendamento com 48 h.', 'Faturamento em 30 dias, mediante empenho', 1, now_utc, NULL),
   ('30000000-0000-0000-0000-000000000005', 'Mercurio Retail Group Ltda', 'Mercurio', '56.789.012/0001-50', '096/3150843', '', 'operacoes@mercurioretail.com.br', '(51) 4002-5000', 'mercurioretail.com.br', 'Varejo',
-   '90160-093', 'Av. Ipiranga', '1555', 'Bloco B', 'Azenha', 'Porto Alegre', 'RS', '', '', 1, now_utc, NULL)
+   '90160-093', 'Av. Ipiranga', '1555', 'Bloco B', 'Azenha', 'Porto Alegre', 'RS', '', '', 'Boleto em 21 dias', 1, now_utc, NULL)
   ON DUPLICATE KEY UPDATE Name = VALUES(Name), TradeName = VALUES(TradeName), StateRegistration = VALUES(StateRegistration),
     MunicipalRegistration = VALUES(MunicipalRegistration), Email = VALUES(Email), Phone = VALUES(Phone), Website = VALUES(Website),
     Segment = VALUES(Segment), ZipCode = VALUES(ZipCode), Street = VALUES(Street), Number = VALUES(Number),
-    Complement = VALUES(Complement), District = VALUES(District), City = VALUES(City), State = VALUES(State), Notes = VALUES(Notes);
+    Complement = VALUES(Complement), District = VALUES(District), City = VALUES(City), State = VALUES(State), Notes = VALUES(Notes),
+    DefaultPaymentTerms = VALUES(DefaultPaymentTerms);
 
   INSERT INTO Contacts (Id, CompanyId, Name, Email, Phone, Role, CreatedAt, UpdatedAt) VALUES
   ('80000000-0000-0000-0000-000000000001', '30000000-0000-0000-0000-000000000001', 'Marina Costa', 'marina.costa@atlasenergia.com.br', '(11) 98100-1001', 'Compras', now_utc, NULL),
@@ -142,12 +188,21 @@ BEGIN
   ON DUPLICATE KEY UPDATE Name = VALUES(Name), Email = VALUES(Email), Phone = VALUES(Phone), Role = VALUES(Role);
 
   DROP TEMPORARY TABLE IF EXISTS SeedProposal;
+  DROP TEMPORARY TABLE IF EXISTS SeedTerms;
   DROP TEMPORARY TABLE IF EXISTS SeedItem;
   DROP TEMPORARY TABLE IF EXISTS SeedItemService;
 
   CREATE TEMPORARY TABLE SeedProposal (
     Id CHAR(36) PRIMARY KEY, Seq INT, CompanyId CHAR(36), Status VARCHAR(20), Stage VARCHAR(30),
     DaysAgo INT, DecisionAfterDays INT, Notes TEXT
+  );
+  -- Condições comerciais de cada proposta (idioma, entregáveis, desconto, pagamento, organismo, revisão).
+  -- Entregáveis: 1 certificado de calibração, 2 certificado de ensaio, 3 selo Anatel, 4 certificado Anatel, 5 selo Inmetro.
+  CREATE TEMPORARY TABLE SeedTerms (
+    Id CHAR(36) PRIMARY KEY, Lang VARCHAR(20), ResLang VARCHAR(20), Deliv VARCHAR(20),
+    DiscType VARCHAR(20), DiscValue DECIMAL(18,2), Pay VARCHAR(30), Inst INT, PayNotes VARCHAR(300),
+    BodyId CHAR(36), BodyRef VARCHAR(200), ReqDays INT,
+    Revision INT, PrevId CHAR(36), Reason VARCHAR(500), OrigDaysAgo INT
   );
   CREATE TEMPORARY TABLE SeedItem (
     Id CHAR(36) PRIMARY KEY, ProposalId CHAR(36), Ord INT, EquipmentId CHAR(36), TechnologyId CHAR(36),
@@ -169,7 +224,26 @@ BEGIN
   ('60000000-0000-0000-0000-000000000011', 11, '30000000-0000-0000-0000-000000000001', 'Aprovada',  'EmAnalise',          14, 2,  ''),
   ('60000000-0000-0000-0000-000000000012', 12, '30000000-0000-0000-0000-000000000002', 'Emitida',   'EmAnalise',           9, NULL, ''),
   ('60000000-0000-0000-0000-000000000013', 13, '30000000-0000-0000-0000-000000000003', 'Aprovada',  'EmExecucao',          6, 1,  ''),
-  ('60000000-0000-0000-0000-000000000014', 14, '30000000-0000-0000-0000-000000000004', 'Emitida',   'EmAnalise',           1, NULL, 'Proposta inclui o mesmo access point em duas tecnologias.');
+  ('60000000-0000-0000-0000-000000000014', 14, '30000000-0000-0000-0000-000000000004', 'Emitida',   'EmAnalise',           1, NULL, 'Proposta inclui o mesmo access point em duas tecnologias.'),
+  ('60000000-0000-0000-0000-000000000015', 12, '30000000-0000-0000-0000-000000000002', 'Emitida',   'EmAnalise',           4, NULL, '');
+
+  INSERT INTO SeedTerms VALUES
+  ('60000000-0000-0000-0000-000000000001', 'Portugues', 'Portugues', ',1,',     'Percentual',   5, 'ConformeCadastro', NULL, '', NULL, NULL, 3,  0, NULL, '', NULL),
+  ('60000000-0000-0000-0000-000000000002', 'Portugues', 'Portugues', ',1,3,',   'Percentual',   0, 'AVista',           NULL, '', NULL, NULL, 2,  0, NULL, '', NULL),
+  ('60000000-0000-0000-0000-000000000003', 'Portugues', 'Portugues', ',2,',     'Valor',      500, 'Parcelado',           3, 'Entrada em 30 dias', NULL, NULL, 5, 0, NULL, '', NULL),
+  ('60000000-0000-0000-0000-000000000004', 'Portugues', 'Portugues', ',1,3,4,', 'Percentual',  10, 'Parcelado',           2, '', 'f0000000-0000-0000-0000-000000000001', 'SOL-2026-0142', 4, 0, NULL, '', NULL),
+  ('60000000-0000-0000-0000-000000000005', 'Ingles',    'Ingles',    ',1,',     'Percentual',   0, 'ConformeCadastro', NULL, '', NULL, NULL, 2,  0, NULL, '', NULL),
+  ('60000000-0000-0000-0000-000000000006', 'Portugues', 'Portugues', ',1,3,5,', 'Valor',      300, 'AVista',           NULL, '', NULL, NULL, 2,  0, NULL, '', NULL),
+  ('60000000-0000-0000-0000-000000000007', 'Portugues', 'Portugues', ',1,',     'Percentual',   0, 'Parcelado',           4, '', NULL, NULL, 1,  0, NULL, '', NULL),
+  ('60000000-0000-0000-0000-000000000008', 'Portugues', 'Ingles',    ',2,',     'Percentual',   3, 'ConformeCadastro', NULL, '', 'f0000000-0000-0000-0000-000000000002', 'Pedido 8841', 3, 0, NULL, '', NULL),
+  ('60000000-0000-0000-0000-000000000009', 'Portugues', 'Portugues', ',1,3,4,', 'Percentual',  15, 'AVista',           NULL, '', 'f0000000-0000-0000-0000-000000000001', 'SOL-2026-0187', 6, 0, NULL, '', NULL),
+  ('60000000-0000-0000-0000-000000000010', 'Portugues', 'Portugues', ',1,',     'Percentual',   0, 'Parcelado',           6, 'Primeira parcela na aprovação', NULL, '', 1, 0, NULL, '', NULL),
+  ('60000000-0000-0000-0000-000000000011', 'Portugues', 'Portugues', ',1,',     'Percentual',   0, 'AVista',           NULL, '', NULL, NULL, 2,  0, NULL, '', NULL),
+  ('60000000-0000-0000-0000-000000000012', 'Portugues', 'Portugues', ',1,',     'Percentual',   0, 'ConformeCadastro', NULL, '', NULL, NULL, 2,  0, NULL, '', NULL),
+  ('60000000-0000-0000-0000-000000000013', 'Portugues', 'Portugues', ',2,',     'Valor',      150, 'AVista',           NULL, '', NULL, NULL, 1,  0, NULL, '', NULL),
+  ('60000000-0000-0000-0000-000000000014', 'Portugues', 'Portugues', ',1,3,',   'Percentual',   8, 'Parcelado',           3, '', 'f0000000-0000-0000-0000-000000000001', 'SOL-2026-0231', 2, 0, NULL, '', NULL),
+  ('60000000-0000-0000-0000-000000000015', 'Portugues', 'Portugues', ',1,',     'Percentual',   5, 'ConformeCadastro', NULL, '', NULL, NULL, 2,  1, '60000000-0000-0000-0000-000000000012',
+   'Ajuste de quantidade: de 150 para 180 equipamentos, a pedido do cliente.', 9);
 
   INSERT INTO SeedItem VALUES
   ('c0000000-0000-0000-0000-000000000001', '60000000-0000-0000-0000-000000000001', 0, '40000000-0000-0000-0000-000000000001', 'a0000000-0000-0000-0000-000000000001', 2, 0),
@@ -190,7 +264,8 @@ BEGIN
   ('c0000000-0000-0000-0000-000000000016', '60000000-0000-0000-0000-000000000013', 0, '40000000-0000-0000-0000-000000000010', 'a0000000-0000-0000-0000-000000000015', 3, 0),
   ('c0000000-0000-0000-0000-000000000017', '60000000-0000-0000-0000-000000000014', 0, '40000000-0000-0000-0000-000000000009', 'a0000000-0000-0000-0000-000000000013', 10, 1),
   ('c0000000-0000-0000-0000-000000000018', '60000000-0000-0000-0000-000000000014', 1, '40000000-0000-0000-0000-000000000009', 'a0000000-0000-0000-0000-000000000014', 10, 1),
-  ('c0000000-0000-0000-0000-000000000019', '60000000-0000-0000-0000-000000000014', 2, '40000000-0000-0000-0000-000000000006', 'a0000000-0000-0000-0000-000000000009', 25, 0);
+  ('c0000000-0000-0000-0000-000000000019', '60000000-0000-0000-0000-000000000014', 2, '40000000-0000-0000-0000-000000000006', 'a0000000-0000-0000-0000-000000000009', 25, 0),
+  ('c0000000-0000-0000-0000-000000000020', '60000000-0000-0000-0000-000000000015', 0, '40000000-0000-0000-0000-000000000004', 'a0000000-0000-0000-0000-000000000006', 180, 3);
 
   INSERT INTO SeedItemService VALUES
   ('c0000000-0000-0000-0000-000000000001', '50000000-0000-0000-0000-000000000001'),
@@ -224,17 +299,24 @@ BEGIN
   ('c0000000-0000-0000-0000-000000000017', '50000000-0000-0000-0000-000000000017'),
   ('c0000000-0000-0000-0000-000000000018', '50000000-0000-0000-0000-000000000018'),
   ('c0000000-0000-0000-0000-000000000019', '50000000-0000-0000-0000-000000000011'),
-  ('c0000000-0000-0000-0000-000000000019', '50000000-0000-0000-0000-000000000012');
+  ('c0000000-0000-0000-0000-000000000019', '50000000-0000-0000-0000-000000000012'),
+  ('c0000000-0000-0000-0000-000000000020', '50000000-0000-0000-0000-000000000007'),
+  ('c0000000-0000-0000-0000-000000000020', '50000000-0000-0000-0000-000000000008');
 
   INSERT INTO Proposals (
     Id, CompanyId, UserId, Code, Revision, Status, Stage, TotalPrice, Notes, RevisionReason,
     ClientName, ClientTradeName, ClientCnpj, ClientStateRegistration, ClientMunicipalRegistration,
     ClientEmail, ClientPhone, ClientFullAddress, ClientCity, ClientState, ClientVersion,
     ContactId, ContactName, ContactEmail, ContactPhone, ContactRole,
-    TotalEquipmentQuantity, TotalSampleQuantity, MaxDeadlineDays, CreatedAt, UpdatedAt)
+    TotalEquipmentQuantity, TotalSampleQuantity, MaxDeadlineDays, CreatedAt, UpdatedAt,
+    PreviousRevisionId, OriginalIssuedAt, Language, ResultLanguage, RequestedAt, DeliverableCodes,
+    DiscountType, DiscountValue, PaymentMethod, Installments, PaymentNotes, PaymentTermsText,
+    LaboratoryId, LaboratoryName,
+    CertificationBodyId, CertificationBodyName, CertificationBodyKind, CertificationBodyContactName,
+    CertificationBodyContactEmail, CertificationBodyContactPhone, CertificationBodyReference)
   SELECT
     sp.Id, c.Id, owner_id,
-    CONCAT('v', YEAR(now_utc), '-', LPAD(sp.Seq, 4, '0'), '-serv-crv'), 0, sp.Status, sp.Stage, 0, sp.Notes, '',
+    CONCAT('v', YEAR(now_utc), '-', LPAD(sp.Seq, 4, '0'), '-serv-crv'), st.Revision, sp.Status, sp.Stage, 0, sp.Notes, st.Reason,
     c.Name, c.TradeName, c.Cnpj, c.StateRegistration, c.MunicipalRegistration,
     c.Email, c.Phone,
     CONCAT_WS(' - ', CONCAT_WS(', ', c.Street, c.Number, NULLIF(c.Complement, '')), c.District,
@@ -242,8 +324,22 @@ BEGIN
     c.City, c.State, c.Version,
     ct.Id, ct.Name, ct.Email, ct.Phone, ct.Role,
     0, 0, 0,
-    DATE_SUB(now_utc, INTERVAL sp.DaysAgo DAY), NULL
+    DATE_SUB(now_utc, INTERVAL sp.DaysAgo DAY), NULL,
+    st.PrevId, DATE_SUB(now_utc, INTERVAL COALESCE(st.OrigDaysAgo, sp.DaysAgo) DAY), st.Lang, st.ResLang,
+    DATE(DATE_SUB(now_utc, INTERVAL sp.DaysAgo + st.ReqDays DAY)), st.Deliv,
+    st.DiscType, st.DiscValue, st.Pay, st.Inst, st.PayNotes,
+    CONCAT(
+      CASE st.Pay WHEN 'AVista' THEN 'À vista'
+                  WHEN 'Parcelado' THEN CONCAT('Parcelado em ', st.Inst, ' vezes')
+                  ELSE c.DefaultPaymentTerms END,
+      IF(st.PayNotes = '', '', CONCAT(' · ', st.PayNotes))),
+    lab.Id, lab.Name,
+    cb.Id, COALESCE(cb.Name, ''), cb.Type, IF(cb.Id IS NULL, '', 'Equipe de certificação'),
+    COALESCE(cb.Email, ''), COALESCE(cb.Phone, ''), COALESCE(st.BodyRef, '')
   FROM SeedProposal sp
+  JOIN SeedTerms st ON st.Id = sp.Id
+  JOIN Laboratories lab ON lab.Id = 'e0000000-0000-0000-0000-000000000001'
+  LEFT JOIN CertificationBodies cb ON cb.Id = st.BodyId
   JOIN Companies c ON c.Id = sp.CompanyId
   LEFT JOIN (
     SELECT x.*, ROW_NUMBER() OVER (PARTITION BY x.CompanyId ORDER BY x.CreatedAt) AS rn FROM Contacts x
@@ -296,6 +392,20 @@ BEGIN
       p.ApprovedAt = IF(sp.Status = 'Aprovada', DATE_ADD(p.CreatedAt, INTERVAL sp.DecisionAfterDays DAY), NULL),
       p.UpdatedAt = IF(sp.DecisionAfterDays IS NULL, NULL, DATE_ADD(p.CreatedAt, INTERVAL sp.DecisionAfterDays DAY));
 
+  -- Valor interno/subcontratado por tipo de serviço, desconto e valor final: as mesmas contas do sistema.
+  UPDATE Proposals p
+  SET p.InternalValue = COALESCE((SELECT SUM(ps.LineTotal) FROM ProposalServices ps WHERE ps.ProposalId = p.Id AND ps.Type = 'Interno'), 0),
+      p.SubcontractedValue = COALESCE((SELECT SUM(ps.LineTotal) FROM ProposalServices ps WHERE ps.ProposalId = p.Id AND ps.Type = 'Externo'), 0),
+      p.DiscountAmount = IF(p.DiscountType = 'Percentual', ROUND(p.TotalPrice * p.DiscountValue / 100, 2), LEAST(p.DiscountValue, p.TotalPrice)),
+      p.FinalPrice = p.TotalPrice - p.DiscountAmount
+  WHERE p.Id LIKE '60000000-%';
+
+  -- A revisão antiga fica substituída pela nova (a atual é a Rev.01).
+  UPDATE Proposals old
+  JOIN Proposals cur ON cur.PreviousRevisionId = old.Id
+  SET old.SupersededByProposalId = cur.Id, old.SupersededAt = cur.CreatedAt
+  WHERE old.Id LIKE '60000000-%';
+
   UPDATE Proposals p
   SET p.ExpectedDeliveryAt = DATE_ADD(p.ApprovedAt, INTERVAL p.MaxDeadlineDays DAY)
   WHERE p.Id LIKE '60000000-%' AND p.ApprovedAt IS NOT NULL;
@@ -303,7 +413,13 @@ BEGIN
   INSERT INTO ProposalEvents (Id, ProposalId, Type, FromValue, ToValue, UserId, UserName, CreatedAt, UpdatedAt)
   SELECT UUID(), p.Id, 'Created', NULL, CONCAT(p.Code, ' Rev.00'), owner_id, u.Name, p.CreatedAt, NULL
   FROM Proposals p JOIN Users u ON u.Id = owner_id
-  WHERE p.Id LIKE '60000000-%';
+  WHERE p.Id LIKE '60000000-%' AND p.Revision = 0;
+
+  INSERT INTO ProposalEvents (Id, ProposalId, Type, FromValue, ToValue, UserId, UserName, CreatedAt, UpdatedAt)
+  SELECT UUID(), p.Id, 'Revised', CONCAT('Rev.', LPAD(p.Revision - 1, 2, '0')), CONCAT('Rev.', LPAD(p.Revision, 2, '0')),
+         owner_id, u.Name, p.CreatedAt, NULL
+  FROM Proposals p JOIN Users u ON u.Id = owner_id
+  WHERE p.Id LIKE '60000000-%' AND p.Revision > 0;
 
   INSERT INTO ProposalEvents (Id, ProposalId, Type, FromValue, ToValue, UserId, UserName, CreatedAt, UpdatedAt)
   SELECT UUID(), p.Id, 'StatusChanged', '1', IF(p.Status = 'Aprovada', '2', '3'), NULL,
@@ -324,6 +440,7 @@ BEGIN
   COMMIT;
 
   DROP TEMPORARY TABLE IF EXISTS SeedProposal;
+  DROP TEMPORARY TABLE IF EXISTS SeedTerms;
   DROP TEMPORARY TABLE IF EXISTS SeedItem;
   DROP TEMPORARY TABLE IF EXISTS SeedItemService;
 END //
