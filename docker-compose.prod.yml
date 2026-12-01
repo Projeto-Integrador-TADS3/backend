@@ -1,0 +1,79 @@
+# Produção (AWS EC2 única): MySQL + API + front (Nginx) na mesma máquina.
+#
+# Diferenças em relação ao docker-compose.yml de desenvolvimento:
+#   - sem túnel Cloudflare, sem porta 5000/3306 publicada: só a porta 80 (front) fica exposta,
+#     e o Nginx do front encaminha /api e /hubs para a API pela rede interna;
+#   - segredos vêm do arquivo .env.prod (nunca versionado), sem valores padrão fracos;
+#   - sem credenciais AWS no ambiente: a API usa o perfil da instância (LabInstanceProfile no
+#     Learner Lab), que renova as credenciais sozinho e não expira como as do "AWS CLI".
+#
+# Uso: docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build
+# Variáveis obrigatórias: veja .env.prod.example
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: easy_mysql
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?defina MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: backend_tads3
+      MYSQL_USER: tads3user
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?defina MYSQL_PASSWORD}
+      TZ: America/Sao_Paulo
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -u root -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    networks:
+      - easy-network
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: easy_api
+    restart: always
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:5000
+      ConnectionStrings__DefaultConnection: Server=mysql;Port=3306;Database=backend_tads3;User=tads3user;Password=${MYSQL_PASSWORD};CharSet=utf8mb4;
+      JwtSettings__SecretKey: ${JWT_SECRET_KEY:?defina JWT_SECRET_KEY (mínimo 32 caracteres)}
+      Cors__AllowedOrigins: ${CORS_ALLOWED_ORIGINS:-}
+      # Produção grava as fotos no S3 (credenciais do perfil da instância, sem chaves no ambiente).
+      Storage__Provider: ${STORAGE_PROVIDER:-S3}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      Aws__Region: ${AWS_REGION:-us-east-1}
+      Aws__BucketName: ${AWS_BUCKET_NAME:-}
+    depends_on:
+      mysql:
+        condition: service_healthy
+    volumes:
+      - api_logs:/app/logs
+    networks:
+      - easy-network
+
+  web:
+    build:
+      context: ../frontend/easy-web
+      dockerfile: Dockerfile
+    container_name: easy_web
+    restart: always
+    depends_on:
+      - api
+    ports:
+      - "80:80"
+    networks:
+      - easy-network
+
+networks:
+  easy-network:
+    driver: bridge
+
+volumes:
+  mysql_data:
+  api_logs:

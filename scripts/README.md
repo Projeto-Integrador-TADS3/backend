@@ -50,7 +50,18 @@ export Aws__BucketName=<bucket-name>
 # export AWS_SECRET_ACCESS_KEY=...
 ```
 
-## Refresh de credenciais Learner Lab
+## Credenciais do Learner Lab (expiram em ~4h)
 
-Creds do lab expiram em ~4h. Quando renovar via console AWS Academy, atualize
-`~/.aws/credentials` (aws_session_token incluso) antes de rodar o backend.
+Na **EC2** não há o que renovar: a API usa o perfil da instância (`LabInstanceProfile`), que troca as
+credenciais sozinho. Só o **desenvolvimento local** depende das chaves do bloco "AWS CLI".
+
+Por isso o `docker-compose.yml` de desenvolvimento guarda as fotos em disco (`STORAGE_PROVIDER=Local`,
+padrão) e não usa a AWS. Para testar o S3 de verdade no local:
+
+1. No curso: **Start Lab** → **AWS Details** → **AWS CLI** → **Show** e copie o bloco `[default]`.
+2. Rode `./scripts/refresh-aws-creds.sh`. Ele lê da área de transferência (ou do stdin, com `--stdin`),
+   valida o formato, atualiza `~/.aws/credentials` e o `.env`, confere com o STS e reinicia a API se
+   ela estiver com `STORAGE_PROVIDER=S3`. Os valores nunca aparecem no terminal.
+3. Defina `STORAGE_PROVIDER=S3` e `AWS_BUCKET_NAME` no `.env`.
+
+Fotos enviadas no modo `Local` não aparecem no `S3` e vice-versa: cada provedor tem o seu armazenamento.
