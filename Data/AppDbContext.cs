@@ -11,6 +11,22 @@ public class AppDbContext : DbContext
 {
     private static readonly HashSet<string> AuditIgnoredProperties = new() { "UpdatedAt", "PasswordHash", "Version" };
 
+    // Colunas técnicas que guardam JSON (texto congelado do documento, ajustes, modelo) são blobs enormes
+    // e ilegíveis num histórico de campos; a mudança já aparece na linha do tempo da proposta e nas versões do modelo.
+    private static bool IsAuditIgnored(string propertyName) =>
+        AuditIgnoredProperties.Contains(propertyName) || propertyName.EndsWith("Json", StringComparison.Ordinal);
+
+    /// <summary>Texto estável para o histórico: datas em ISO-8601 UTC (o front localiza) e números sem cultura.</summary>
+    private static string? FormatAuditValue(object? value) => value switch
+    {
+        null => null,
+        DateTime date => (date.Kind == DateTimeKind.Local ? date.ToUniversalTime() : DateTime.SpecifyKind(date, DateTimeKind.Utc))
+            .ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture),
+        DateTimeOffset date => date.UtcDateTime.ToString("yyyy-MM-dd'T'HH:mm:ss.fff'Z'", System.Globalization.CultureInfo.InvariantCulture),
+        IFormattable formattable => formattable.ToString(null, System.Globalization.CultureInfo.InvariantCulture),
+        _ => value.ToString()
+    };
+
     public static readonly JsonSerializerOptions SnapshotJsonOptions = new(JsonSerializerDefaults.Web);
 
     private readonly IHttpContextAccessor _httpContextAccessor;
@@ -41,6 +57,8 @@ public class AppDbContext : DbContext
     public DbSet<ProposalEditLockModel> ProposalEditLocks => Set<ProposalEditLockModel>();
     public DbSet<LaboratoryModel> Laboratories => Set<LaboratoryModel>();
     public DbSet<CertificationBodyModel> CertificationBodies => Set<CertificationBodyModel>();
+    public DbSet<ProposalDocumentSettingsModel> ProposalDocumentSettings => Set<ProposalDocumentSettingsModel>();
+    public DbSet<DocumentLogoModel> DocumentLogos => Set<DocumentLogoModel>();
 
     // O MySQL devolve DateTime sem Kind; marcar como UTC faz o JSON sair com "Z".
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -135,7 +153,8 @@ public class AppDbContext : DbContext
                 && e.Entity is not ProposalSequenceModel
                 && e.Entity is not EntityVersionModel
                 && e.Entity is not ProposalEventModel
-                && e.Entity is not ProposalEditLockModel)
+                && e.Entity is not ProposalEditLockModel
+                && e.Entity is not DocumentLogoModel)
             .ToList();
 
         var logs = new List<AuditLogModel>();
@@ -170,13 +189,13 @@ public class AppDbContext : DbContext
 
             foreach (var property in entry.Properties)
             {
-                if (!property.IsModified || AuditIgnoredProperties.Contains(property.Metadata.Name))
+                if (!property.IsModified || IsAuditIgnored(property.Metadata.Name))
                 {
                     continue;
                 }
 
-                var oldValue = property.OriginalValue?.ToString();
-                var newValue = property.CurrentValue?.ToString();
+                var oldValue = FormatAuditValue(property.OriginalValue);
+                var newValue = FormatAuditValue(property.CurrentValue);
                 if (oldValue == newValue)
                 {
                     continue;

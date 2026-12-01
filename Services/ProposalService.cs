@@ -14,9 +14,16 @@ public class ProposalService
     private readonly ProposalCodeGenerator _codeGenerator;
     private readonly ProposalNotifier _notifier;
     private readonly ProposalEditLocks _locks;
+    private readonly ProposalDocumentService _documents;
 
-    public ProposalService(AppDbContext context, ProposalCodeGenerator codeGenerator, ProposalNotifier notifier, ProposalEditLocks locks)
+    public ProposalService(
+        AppDbContext context,
+        ProposalCodeGenerator codeGenerator,
+        ProposalNotifier notifier,
+        ProposalEditLocks locks,
+        ProposalDocumentService documents)
     {
+        _documents = documents;
         _context = context;
         _codeGenerator = codeGenerator;
         _notifier = notifier;
@@ -35,6 +42,7 @@ public class ProposalService
         var contact = ResolveContact(company, req.ContactId);
         var catalog = await LoadCatalogAsync(req.Items);
         var details = await ResolveDetailsAsync(req, company, null);
+        var documentPlan = await PlanDocumentAsync(req, details, null, user);
 
         return await SaveNewAsync(ProposalChangeAction.Created, async () =>
         {
@@ -49,6 +57,7 @@ public class ProposalService
             AddItems(created, req.Items!, catalog);
             created.ApplyDetails(details);
             created.AddEvent(ProposalEventType.Created, null, created.DisplayCode, user.GetUserId(), user.GetUserName());
+            ApplyDocumentPlan(created, documentPlan, user);
             return created;
         });
     }
@@ -73,6 +82,7 @@ public class ProposalService
         var contact = ResolveContact(company, req.ContactId ?? current.ContactId);
         var catalog = await LoadCatalogAsync(req.Items);
         var details = await ResolveDetailsAsync(req, company, current);
+        var documentPlan = await PlanDocumentAsync(req, details, current, user);
 
         // Revisões simultâneas colidem no índice único (Code, Revision) e viram 409.
         var revision = await SaveNewAsync(ProposalChangeAction.Revised, async () =>
@@ -90,6 +100,8 @@ public class ProposalService
 
             AddItems(created, req.Items!, catalog);
             created.ApplyDetails(details);
+            created.InheritDocumentFrom(current);
+            ApplyDocumentPlan(created, documentPlan, user);
             created.AddEvent(
                 ProposalEventType.Revised,
                 ProposalModel.FormatRevision(current.Revision),
@@ -104,6 +116,32 @@ public class ProposalService
 
         await _notifier.NotifyLockAsync(current.Code, current.Id, null);
         return revision;
+    }
+
+    // Ajuste do documento enviado com a proposta: validado antes de gravar qualquer coisa (inválido = 400, nada é criado).
+    private async Task<DocumentOverridePlan?> PlanDocumentAsync(CreateProposalRequest req, ProposalDetails details, ProposalModel? previous, ClaimsPrincipal user)
+    {
+        if (req.DocumentOverride == null)
+        {
+            return null;
+        }
+
+        return await _documents.PlanOverrideAsync(req.DocumentOverride, details.Language, previous, user.GetUserName());
+    }
+
+    // Sem plano: criação sem ajuste, revisão herdando. Com plano: substitui o herdado; só um ajuste real vira evento.
+    private static void ApplyDocumentPlan(ProposalModel proposal, DocumentOverridePlan? plan, ClaimsPrincipal user)
+    {
+        if (plan == null)
+        {
+            return;
+        }
+
+        proposal.ApplyDocumentOverride(plan.Override, plan.SnapshotToFreeze);
+        if (plan.Override != null)
+        {
+            proposal.AddEvent(ProposalEventType.DocumentEdited, null, "edited", user.GetUserId(), user.GetUserName());
+        }
     }
 
     public async Task<ProposalModel> ChangeStatusAsync(Guid id, Guid? clientId, ProposalStatus status, ClaimsPrincipal user)

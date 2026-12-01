@@ -104,6 +104,11 @@ public class ProposalModelConfiguration : IEntityTypeConfiguration<ProposalModel
         builder.Property(x => x.Installments).IsRequired(false);
         builder.Property(x => x.PaymentNotes).IsRequired().HasMaxLength(300).HasDefaultValue(string.Empty);
         builder.Property(x => x.PaymentTermsText).IsRequired().HasMaxLength(700).HasDefaultValue(string.Empty);
+        builder.Property(x => x.DocumentSnapshotJson).IsRequired(false).HasColumnType("longtext");
+        builder.Property(x => x.DocumentFrozenAt).IsRequired(false);
+        builder.Property(x => x.DocumentOverrideJson).IsRequired(false).HasColumnType("longtext");
+        builder.Property(x => x.SharedAt).IsRequired(false);
+        builder.Ignore(x => x.DocumentOverride);
 
         builder.HasMany(x => x.Items)
             .WithOne(x => x.Proposal)

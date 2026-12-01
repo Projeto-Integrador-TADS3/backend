@@ -236,7 +236,7 @@ public class ProposalsController : ControllerBase
     [ProducesResponseType(statusCode: 200, type: typeof(ProposalShareLinkDto))]
     [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
-    public async Task<ActionResult<ProposalShareLinkDto>> CreateShareLink([FromRoute] Guid id, [FromServices] ProposalShareLinks links)
+    public async Task<ActionResult<ProposalShareLinkDto>> CreateShareLink([FromRoute] Guid id, [FromServices] ProposalShareLinks links, [FromServices] ProposalDocumentService documents)
     {
         var proposal = await _context.Proposals.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id)
             ?? throw new NotFoundException("Proposta não encontrada");
@@ -245,6 +245,9 @@ public class ProposalsController : ControllerBase
         {
             return BadRequest(new { message = "Gere o link a partir da revisão atual da proposta." });
         }
+
+        // A partir daqui o que o cliente vê no documento fica congelado e o texto só muda com uma revisão nova.
+        await documents.PrepareShareAsync(proposal.Id);
 
         var (token, expiresAt) = links.Create(proposal.Id);
         return Ok(new ProposalShareLinkDto { Token = token, ExpiresAt = expiresAt });

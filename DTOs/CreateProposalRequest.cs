@@ -24,6 +24,8 @@ public class ProposalCertificationBodyRequest
 /// <summary>
 /// Na revisão, campo ausente herda o valor da revisão atual.
 /// <c>certificationBody: null</c> remove o organismo.
+/// <c>documentOverride</c> ajusta textos e cláusulas do documento só desta proposta: ausente = sem ajuste (na revisão,
+/// herda o da revisão atual); presente = substitui (objeto vazio ou igual ao modelo = sem ajuste).
 /// </summary>
 public class CreateProposalRequest
 {
@@ -46,6 +48,8 @@ public class CreateProposalRequest
     public PaymentMethod? PaymentMethod { get; set; }
     public int? Installments { get; set; }
     public string? PaymentNotes { get; set; }
+
+    public SaveProposalDocumentOverrideRequest? DocumentOverride { get; set; }
 
     public ProposalCertificationBodyRequest? CertificationBody
     {

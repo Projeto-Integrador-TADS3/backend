@@ -19,9 +19,11 @@ public class PublicProposalsController : ControllerBase
     private readonly ProposalShareLinks _links;
     private readonly ProposalNotifier _notifier;
     private readonly ProposalEditLocks _locks;
+    private readonly ProposalDocumentService _documents;
 
-    public PublicProposalsController(AppDbContext context, ProposalShareLinks links, ProposalNotifier notifier, ProposalEditLocks locks)
+    public PublicProposalsController(AppDbContext context, ProposalShareLinks links, ProposalNotifier notifier, ProposalEditLocks locks, ProposalDocumentService documents)
     {
+        _documents = documents;
         _context = context;
         _links = links;
         _notifier = notifier;
@@ -35,6 +37,55 @@ public class PublicProposalsController : ControllerBase
     {
         var proposal = await LoadAsync(token, tracking: false);
         return proposal == null ? LinkNotFound() : Ok(ToDto(proposal, token));
+    }
+
+    [HttpGet("{token}/document")]
+    [ProducesResponseType(statusCode: 200, type: typeof(ProposalDocumentDto))]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
+    [ProducesResponseType(statusCode: 409, type: typeof(ApiErrorDto))]
+    public async Task<ActionResult<ProposalDocumentDto>> GetDocument([FromRoute] string token)
+    {
+        var id = _links.Validate(token);
+        if (id == null)
+        {
+            return LinkNotFound();
+        }
+
+        var proposal = await _documents.LoadProposalAsync(id.Value, tracking: false);
+        var document = await _documents.BuildAsync(proposal, _links.GetExpiration(token) ?? DateTime.UtcNow);
+
+        // O cliente só vê um documento congelado: com o modelo ainda vivo, mudar o texto depois mudaria o que ele já viu.
+        if (!document.IsFrozen)
+        {
+            return Conflict(new { message = "O documento desta proposta ainda não está disponível. Peça ao seu contato comercial." });
+        }
+
+        return Ok(ProposalDocumentService.ToClientView(document));
+    }
+
+    /// <summary>O cliente baixou o PDF: fica registrado na linha do tempo para o comercial acompanhar.</summary>
+    [HttpPost("{token}/document/downloaded")]
+    [ProducesResponseType(statusCode: 204)]
+    [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
+    public async Task<IActionResult> DocumentDownloaded([FromRoute] string token, [FromBody] PublicDecisionRequest? req)
+    {
+        var id = _links.Validate(token);
+        if (id == null)
+        {
+            return LinkNotFound();
+        }
+
+        var proposal = await _context.Proposals.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id.Value);
+        if (proposal == null)
+        {
+            return LinkNotFound();
+        }
+
+        var who = string.IsNullOrWhiteSpace(req?.DecidedBy)
+            ? (string.IsNullOrWhiteSpace(proposal.ContactName) ? proposal.ClientName : proposal.ContactName)
+            : req!.DecidedBy!.Trim();
+        await _documents.RegisterClientDownloadAsync(id.Value, Truncate(who, 100));
+        return NoContent();
     }
 
     [HttpPost("{token}/approve")]
@@ -110,70 +161,6 @@ public class PublicProposalsController : ControllerBase
 
     private static string Truncate(string value, int max) => value.Length <= max ? value : value[..max];
 
-    private PublicProposalDto ToDto(ProposalModel p, string token)
-    {
-        return new PublicProposalDto
-        {
-            DisplayCode = p.DisplayCode,
-            IsCurrentRevision = p.IsCurrentRevision,
-            Status = p.Status,
-            Stage = p.Stage,
-            CreatedAt = p.CreatedAt,
-            ApprovedAt = p.ApprovedAt,
-            LinkExpiresAt = _links.GetExpiration(token) ?? DateTime.UtcNow,
-            CanDecide = p.IsCurrentRevision && p.Status == ProposalStatus.Emitida,
-            IssuedBy = p.User?.Name ?? string.Empty,
-            Notes = p.Notes,
-            Client = new ProposalClientSnapshotDto
-            {
-                Name = p.ClientName,
-                TradeName = p.ClientTradeName,
-                Cnpj = p.ClientCnpj,
-                StateRegistration = p.ClientStateRegistration,
-                MunicipalRegistration = p.ClientMunicipalRegistration,
-                Email = p.ClientEmail,
-                Phone = p.ClientPhone,
-                FullAddress = p.ClientFullAddress,
-                City = p.ClientCity,
-                State = p.ClientState,
-                ClientVersion = p.ClientVersion,
-                Contact = string.IsNullOrWhiteSpace(p.ContactName)
-                    ? null
-                    : new ProposalContactSnapshotDto { Name = p.ContactName, Email = p.ContactEmail, Phone = p.ContactPhone, Role = p.ContactRole }
-            },
-            TotalPrice = p.TotalPrice,
-            DiscountAmount = p.DiscountAmount,
-            FinalPrice = p.FinalPrice,
-            PaymentTermsText = p.PaymentTermsText,
-            LaboratoryName = p.LaboratoryName,
-            RequestedAt = p.RequestedAt,
-            Language = p.Language,
-            ResultLanguage = p.ResultLanguage,
-            Deliverables = p.Deliverables.ToList(),
-            CertificationBodyName = p.CertificationBodyName,
-            CertificationBodyReference = p.CertificationBodyReference,
-            TotalEquipmentQuantity = p.TotalEquipmentQuantity,
-            TotalSampleQuantity = p.TotalSampleQuantity,
-            Items = p.Items.OrderBy(i => i.Order).Select(i => new PublicProposalItemDto
-            {
-                EquipmentName = i.EquipmentName,
-                EquipmentModel = i.EquipmentModelName,
-                ManufacturerName = i.ManufacturerName,
-                Requirement = i.Requirement,
-                Scope = i.Scope,
-                TechnologyName = i.TechnologyName,
-                TechnologyDescription = i.TechnologyDescription,
-                EquipmentQuantity = i.EquipmentQuantity,
-                SampleQuantity = i.SampleQuantity,
-                Subtotal = i.Subtotal,
-                Services = i.Services.OrderBy(s => s.Description).Select(s => new PublicProposalServiceDto
-                {
-                    Description = s.Description,
-                    DeadlineDays = s.DeadlineDays,
-                    UnitPrice = s.PriceAtTime,
-                    LineTotal = s.LineTotal
-                }).ToList()
-            }).ToList()
-        };
-    }
+    private PublicProposalDto ToDto(ProposalModel p, string token) =>
+        ProposalMapper.ToPublicDto(p, _links.GetExpiration(token) ?? DateTime.UtcNow);
 }

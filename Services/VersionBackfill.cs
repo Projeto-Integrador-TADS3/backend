@@ -16,6 +16,7 @@ public static class VersionBackfill
         await BackfillAsync(context, context.CriticalAnalyses, cancellationToken);
         await BackfillAsync(context, context.Companies.Include(x => x.Contacts), cancellationToken);
         await BackfillAsync(context, context.Manufacturers, cancellationToken);
+        await BackfillAsync(context, context.ProposalDocumentSettings, cancellationToken);
     }
 
     private static async Task BackfillAsync<T>(AppDbContext context, IQueryable<T> query, CancellationToken cancellationToken)

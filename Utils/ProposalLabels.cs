@@ -26,6 +26,8 @@ public static class ProposalLabels
         DeliverableType.CertificadoCalibracao => "Certificado de calibração",
         DeliverableType.CertificadoEnsaio => "Certificado de ensaio",
         DeliverableType.SeloAnatel => "Selo Anatel",
+        DeliverableType.CertificadoAnatel => "Certificado Anatel",
+        DeliverableType.SeloInmetro => "Selo Inmetro",
         _ => deliverable.ToString()
     };
 }

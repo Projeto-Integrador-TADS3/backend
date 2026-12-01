@@ -19,6 +19,7 @@ public sealed class ApiExceptionHandler : IExceptionHandler
         var (status, message) = exception switch
         {
             Services.ProposalLockedException ex => (StatusCodes.Status409Conflict, ex.Message),
+            ConflictException ex => (StatusCodes.Status409Conflict, ex.Message),
             NotFoundException ex => (StatusCodes.Status404NotFound, ex.Message),
             DomainException ex => (StatusCodes.Status400BadRequest, ex.Message),
             ArgumentException ex => (StatusCodes.Status400BadRequest, ex.Message),
@@ -44,3 +45,6 @@ public sealed class ApiExceptionHandler : IExceptionHandler
 public sealed class DomainException(string message) : Exception(message);
 
 public sealed class NotFoundException(string message) : Exception(message);
+
+/// <summary>Registro alterado por outra pessoa desde que foi carregado (409).</summary>
+public sealed class ConflictException(string message) : Exception(message);

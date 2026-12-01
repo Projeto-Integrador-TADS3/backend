@@ -93,16 +93,32 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 builder.Services.AddMediatR(typeof(Program).Assembly);
 
-// AWS S3 setup
+// Armazenamento de arquivos: S3 (padrão, produção) ou disco local (desenvolvimento, sem AWS).
 builder.Services.Configure<Configuration.AwsSettings>(builder.Configuration.GetSection("Aws"));
+builder.Services.Configure<Configuration.StorageSettings>(builder.Configuration.GetSection("Storage"));
 
-var awsRegion = builder.Configuration["Aws:Region"] ?? "us-east-1";
-builder.Services.AddDefaultAWSOptions(new AWSOptions
+var storageProvider = builder.Configuration["Storage:Provider"] ?? Configuration.StorageSettings.ProviderS3;
+if (storageProvider.Equals(Configuration.StorageSettings.ProviderLocal, StringComparison.OrdinalIgnoreCase))
 {
-    Region = RegionEndpoint.GetBySystemName(awsRegion)
-});
-builder.Services.AddAWSService<IAmazonS3>();
-builder.Services.AddScoped<Services.Storage.IS3StorageService, Services.Storage.S3StorageService>();
+    builder.Services.AddSingleton<Services.Storage.LocalFileSigner>();
+    builder.Services.AddScoped<Services.Storage.LocalStorageService>();
+    builder.Services.AddScoped<Services.Storage.IS3StorageService>(sp => sp.GetRequiredService<Services.Storage.LocalStorageService>());
+}
+else if (storageProvider.Equals(Configuration.StorageSettings.ProviderS3, StringComparison.OrdinalIgnoreCase))
+{
+    var awsRegion = builder.Configuration["Aws:Region"] ?? "us-east-1";
+    builder.Services.AddDefaultAWSOptions(new AWSOptions
+    {
+        Region = RegionEndpoint.GetBySystemName(awsRegion)
+    });
+    builder.Services.AddAWSService<IAmazonS3>();
+    builder.Services.AddScoped<Services.Storage.IS3StorageService, Services.Storage.S3StorageService>();
+}
+else
+{
+    throw new InvalidOperationException(
+        $"Storage:Provider '{storageProvider}' inválido. Use '{Configuration.StorageSettings.ProviderS3}' ou '{Configuration.StorageSettings.ProviderLocal}'.");
+}
 
 // Configuração JWT
 var jwtSettings = builder.Configuration.GetSection("JwtSettings");
@@ -166,6 +182,8 @@ builder.Services.AddScoped<ProposalCodeGenerator>();
 builder.Services.AddScoped<ProposalNotifier>();
 builder.Services.AddScoped<ProposalEditLocks>();
 builder.Services.AddScoped<ProposalService>();
+builder.Services.AddScoped<ProposalDocumentSettingsService>();
+builder.Services.AddScoped<ProposalDocumentService>();
 builder.Services.AddScoped<RoleDashboardService>();
 builder.Services.AddExceptionHandler<Utils.ApiExceptionHandler>();
 builder.Services.AddProblemDetails();

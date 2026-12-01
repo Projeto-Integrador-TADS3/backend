@@ -15,6 +15,9 @@ public class PublicProposalDto
     public DateTime LinkExpiresAt { get; set; }
     public bool CanDecide { get; set; }
     public string IssuedBy { get; set; } = string.Empty;
+    public string IssuedByEmail { get; set; } = string.Empty;
+    public int Revision { get; set; }
+    public int MaxDeadlineDays { get; set; }
     public string Notes { get; set; } = string.Empty;
     public ProposalClientSnapshotDto Client { get; set; } = new();
     public decimal TotalPrice { get; set; }
@@ -30,6 +33,9 @@ public class PublicProposalDto
     public List<DeliverableType> Deliverables { get; set; } = new();
     public string CertificationBodyName { get; set; } = string.Empty;
     public string CertificationBodyReference { get; set; } = string.Empty;
+    public string CertificationBodyContactName { get; set; } = string.Empty;
+    public string CertificationBodyContactEmail { get; set; } = string.Empty;
+    public string CertificationBodyContactPhone { get; set; } = string.Empty;
     public List<PublicProposalItemDto> Items { get; set; } = new();
 }
 

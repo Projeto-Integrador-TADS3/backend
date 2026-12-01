@@ -3,6 +3,7 @@ namespace Services;
 using System.Security.Claims;
 using DTOs;
 using Models;
+using Models.Enums;
 using Queries;
 using Utils;
 
@@ -147,6 +148,79 @@ public static class ProposalMapper
                     CreatedAt = e.CreatedAt
                 })
                 .ToList()
+        };
+    }
+
+    public static PublicProposalDto ToPublicDto(ProposalModel p, DateTime linkExpiresAt)
+    {
+        return new PublicProposalDto
+        {
+            DisplayCode = p.DisplayCode,
+            IsCurrentRevision = p.IsCurrentRevision,
+            Status = p.Status,
+            Stage = p.Stage,
+            CreatedAt = p.CreatedAt,
+            ApprovedAt = p.ApprovedAt,
+            LinkExpiresAt = linkExpiresAt,
+            CanDecide = p.IsCurrentRevision && p.Status == ProposalStatus.Emitida,
+            IssuedBy = p.User?.Name ?? string.Empty,
+            IssuedByEmail = p.User?.Email ?? string.Empty,
+            Revision = p.Revision,
+            MaxDeadlineDays = p.MaxDeadlineDays,
+            Notes = p.Notes,
+            Client = new ProposalClientSnapshotDto
+            {
+                Name = p.ClientName,
+                TradeName = p.ClientTradeName,
+                Cnpj = p.ClientCnpj,
+                StateRegistration = p.ClientStateRegistration,
+                MunicipalRegistration = p.ClientMunicipalRegistration,
+                Email = p.ClientEmail,
+                Phone = p.ClientPhone,
+                FullAddress = p.ClientFullAddress,
+                City = p.ClientCity,
+                State = p.ClientState,
+                ClientVersion = p.ClientVersion,
+                Contact = string.IsNullOrWhiteSpace(p.ContactName)
+                    ? null
+                    : new ProposalContactSnapshotDto { Name = p.ContactName, Email = p.ContactEmail, Phone = p.ContactPhone, Role = p.ContactRole }
+            },
+            TotalPrice = p.TotalPrice,
+            DiscountAmount = p.DiscountAmount,
+            FinalPrice = p.FinalPrice,
+            PaymentTermsText = p.PaymentTermsText,
+            LaboratoryName = p.LaboratoryName,
+            RequestedAt = p.RequestedAt,
+            Language = p.Language,
+            ResultLanguage = p.ResultLanguage,
+            Deliverables = p.Deliverables.ToList(),
+            CertificationBodyName = p.CertificationBodyName,
+            CertificationBodyReference = p.CertificationBodyReference,
+            CertificationBodyContactName = p.CertificationBodyContactName,
+            CertificationBodyContactEmail = p.CertificationBodyContactEmail,
+            CertificationBodyContactPhone = p.CertificationBodyContactPhone,
+            TotalEquipmentQuantity = p.TotalEquipmentQuantity,
+            TotalSampleQuantity = p.TotalSampleQuantity,
+            Items = p.Items.OrderBy(i => i.Order).Select(i => new PublicProposalItemDto
+            {
+                EquipmentName = i.EquipmentName,
+                EquipmentModel = i.EquipmentModelName,
+                ManufacturerName = i.ManufacturerName,
+                Requirement = i.Requirement,
+                Scope = i.Scope,
+                TechnologyName = i.TechnologyName,
+                TechnologyDescription = i.TechnologyDescription,
+                EquipmentQuantity = i.EquipmentQuantity,
+                SampleQuantity = i.SampleQuantity,
+                Subtotal = i.Subtotal,
+                Services = i.Services.OrderBy(s => s.Description).Select(s => new PublicProposalServiceDto
+                {
+                    Description = s.Description,
+                    DeadlineDays = s.DeadlineDays,
+                    UnitPrice = s.PriceAtTime,
+                    LineTotal = s.LineTotal
+                }).ToList()
+            }).ToList()
         };
     }
 

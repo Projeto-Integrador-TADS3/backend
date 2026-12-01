@@ -5,5 +5,8 @@ public enum ProposalEventType
     Created,
     Revised,
     StatusChanged,
-    StageChanged
+    StageChanged,
+    DocumentGenerated,
+    DocumentEdited,
+    DocumentDownloaded
 }
