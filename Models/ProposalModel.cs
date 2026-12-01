@@ -210,6 +210,13 @@ public partial class ProposalModel : BaseModel
 
         EnsureCurrentRevision();
         var previous = Status;
+        if (previous != ProposalStatus.Emitida && status != previous)
+        {
+            // Aprovação e reprovação são definitivas: mudar a decisão exigiria refazer prazos, painéis e execução.
+            var decided = previous == ProposalStatus.Aprovada ? "aprovada" : "reprovada";
+            throw new ArgumentException($"Esta proposta já foi {decided} e a decisão não pode ser alterada.");
+        }
+
         Status = status;
         if (status == ProposalStatus.Aprovada)
         {
@@ -253,6 +260,11 @@ public partial class ProposalModel : BaseModel
         }
 
         EnsureCurrentRevision();
+        if ((stage is ProposalStage.EmExecucao or ProposalStage.Concluida) && Status != ProposalStatus.Aprovada)
+        {
+            throw new ArgumentException("Só propostas aprovadas podem entrar em execução ou ser concluídas.");
+        }
+
         var previous = Stage;
         Stage = stage;
         if (previous != stage)

@@ -94,16 +94,23 @@ _, eq = call("POST", "/api/equipment", {"name": "Alicate Amperímetro", "manufac
                                         "criticalAnalysisId": ca["id"], "isActive": True, "technologies": [{"name": "Principal"}]},
              token=COM, expect=201)
 _, s_int = call("POST", "/api/services", {"equipmentId": eq["id"], "description": "Calibração", "price": 100, "deadlineDays": 10, "type": 1}, token=COM, expect=201)
-_, s_ext = call("POST", "/api/services", {"equipmentId": eq["id"], "description": "Ensaio terceiro", "price": 50, "deadlineDays": 30, "type": 2}, token=COM, expect=201)
+# Externo: só o Engenheiro cadastra (sem preço); o Comercial precifica antes de usar na proposta.
+_, s_ext = call("POST", "/api/services", {"equipmentId": eq["id"], "description": "Ensaio terceiro", "deadlineDays": 30, "type": 2}, token=ENG, expect=201)
+_, cli_tmp = call("POST", "/api/clients", {"name": "Cliente Externo Sem Preço", "cnpj": "11.444.777/0001-61",
+                                           "contacts": [{"name": "Dani", "email": "d@x.com", "phone": "3"}]}, token=COM, expect=201)
+call("POST", "/api/proposals", {"clientId": cli_tmp["id"], "items": [{"equipmentId": eq["id"], "technologyId": eq["technologies"][0]["id"],
+     "equipmentQuantity": 1, "sampleQuantity": 0, "serviceIds": [s_ext["id"]]}]}, token=COM, expect=400)  # Externo sem preço
+_, s_ext = call("PUT", f"/api/services/{s_ext['id']}", {"description": "Ensaio terceiro", "financialPrice": 50, "commercialPrice": 50,
+                                                         "commercialWeight": 100, "deadlineDays": 30, "type": 2}, token=COM, expect=200)
 ITEMS = [{"equipmentId": eq["id"], "technologyId": eq["technologies"][0]["id"], "equipmentQuantity": 2,
           "sampleQuantity": 1, "serviceIds": [s_int["id"], s_ext["id"]]}]  # total 300: interno 200, externo 100
 
-_, cli = call("POST", "/api/clients", {"name": "Cliente Planilha", "cnpj": "33.333.333/0001-33", "defaultPaymentTerms": "Faturado 28 DDL",
+_, cli = call("POST", "/api/clients", {"name": "Cliente Planilha", "cnpj": "33.333.333/0001-91", "defaultPaymentTerms": "Faturado 28 DDL",
                                        "contacts": [{"name": "Bia", "email": "b@x.com", "phone": "1"}]}, token=COM, expect=201)
 check(cli["defaultPaymentTerms"] == "Faturado 28 DDL", "cliente guarda condição de pagamento padrão")
 _, cli_eng = call("GET", f"/api/clients/{cli['id']}", token=ENG, expect=200)
 check("defaultpaymentterms" not in keys(cli_eng), "engenheiro não vê condição de pagamento do cliente")
-_, cli2 = call("POST", "/api/clients", {"name": "Cliente Sem Condição", "cnpj": "44.444.444/0001-44",
+_, cli2 = call("POST", "/api/clients", {"name": "Cliente Sem Condição", "cnpj": "44.444.444/0001-91",
                                         "contacts": [{"name": "Caio", "email": "c@x.com", "phone": "2"}]}, token=COM, expect=201)
 
 # ---- sem laboratório cadastrado: campo opcional, proposta salva sem laboratório e com padrões
@@ -193,7 +200,7 @@ check(len(ver_ocd) == 1, "histórico de versões do organismo")
 _, p1_rev = revise(p1["id"], {"items": ITEMS, "deliverables": [2]})
 check(p1_rev["laboratoryId"] == lab1["id"], "revisão herda o laboratório (mesmo com dois ativos)")
 check(p1_rev["paymentMethod"] == 1 and p1_rev["deliverables"] == [2], "revisão herda forma de pagamento e aceita entregáveis novos")
-call("PUT", f"/api/clients/{cli['id']}", {"name": "Cliente Planilha", "cnpj": "33.333.333/0001-33", "defaultPaymentTerms": "30/60 DDL",
+call("PUT", f"/api/clients/{cli['id']}", {"name": "Cliente Planilha", "cnpj": "33.333.333/0001-91", "defaultPaymentTerms": "30/60 DDL",
                                           "contacts": [{"id": cli["contacts"][0]["id"], "name": "Bia", "email": "b@x.com", "phone": "1"}]},
      token=COM, expect=200)
 # Rev.00 emitida há 2 dias (solicitada há 3): tempo de resposta = 1 dia, e a revisão herda essa emissão.
@@ -269,7 +276,7 @@ check("laboratório" in str(err), "revisão de proposta sem laboratório pede o 
 _, p0_rev = revise(p0["id"], {"items": ITEMS, "laboratoryId": lab2["id"]})
 check(p0_rev["laboratoryName"] == "Calibração", "revisão de proposta antiga aceita laboratório informado")
 
-call("PUT", f"/api/clients/{cli['id']}", {"name": "Cliente Planilha", "cnpj": "33.333.333/0001-33", "defaultPaymentTerms": "",
+call("PUT", f"/api/clients/{cli['id']}", {"name": "Cliente Planilha", "cnpj": "33.333.333/0001-91", "defaultPaymentTerms": "",
                                           "contacts": [{"id": cli["contacts"][0]["id"], "name": "Bia", "email": "b@x.com", "phone": "1"}]},
      token=COM, expect=200)
 st, err = revise(p1_rev["id"], {"items": ITEMS}, expect=400)

@@ -117,17 +117,17 @@ BEGIN
 
   INSERT INTO Companies (Id, Name, TradeName, Cnpj, StateRegistration, MunicipalRegistration, Email, Phone, Website, Segment,
                          ZipCode, Street, Number, Complement, District, City, State, Address, Notes, Version, CreatedAt, UpdatedAt) VALUES
-  ('30000000-0000-0000-0000-000000000001', 'Atlas Energia Ltda', 'Atlas Energia', '12.345.678/0001-10', '110.042.490.114', '', 'contato@atlasenergia.com.br', '(11) 4002-1000', 'atlasenergia.com.br', 'Energia',
+  ('30000000-0000-0000-0000-000000000001', 'Atlas Energia Ltda', 'Atlas Energia', '12.345.678/0001-95', '110.042.490.114', '', 'contato@atlasenergia.com.br', '(11) 4002-1000', 'atlasenergia.com.br', 'Energia',
    '01310-100', 'Av. Paulista', '1000', '12º andar', 'Bela Vista', 'São Paulo', 'SP', '', 'Cliente estratégico: prioridade em janelas noturnas.', 1, now_utc, NULL),
-  ('30000000-0000-0000-0000-000000000002', 'Norte Cloud Services S.A.', 'Norte Cloud', '23.456.789/0001-20', '', '', 'compras@nortecloud.com.br', '(21) 4002-2000', 'nortecloud.com.br', 'Tecnologia',
+  ('30000000-0000-0000-0000-000000000002', 'Norte Cloud Services S.A.', 'Norte Cloud', '23.456.789/0001-95', '', '', 'compras@nortecloud.com.br', '(21) 4002-2000', 'nortecloud.com.br', 'Tecnologia',
    '20011-000', 'Rua da Assembleia', '88', '', 'Centro', 'Rio de Janeiro', 'RJ', '', '', 1, now_utc, NULL),
   ('30000000-0000-0000-0000-000000000003', 'Logix Transportes Ltda', 'Logix', '34.567.890/0001-30', '062.307.904.0081', '', 'ti@logix.com.br', '(31) 4002-3000', 'logix.com.br', 'Logística',
    '30130-000', 'Av. Amazonas', '2300', '', 'Centro', 'Belo Horizonte', 'MG', '', '', 1, now_utc, NULL),
-  ('30000000-0000-0000-0000-000000000004', 'Hospital Viva Mais S.A.', 'Hospital Viva Mais', '45.678.901/0001-40', '', '1.234.567', 'engenharia@vivamais.com.br', '(41) 4002-4000', 'vivamais.com.br', 'Saúde',
+  ('30000000-0000-0000-0000-000000000004', 'Hospital Viva Mais S.A.', 'Hospital Viva Mais', '45.678.901/0001-75', '', '1.234.567', 'engenharia@vivamais.com.br', '(41) 4002-4000', 'vivamais.com.br', 'Saúde',
    '80020-310', 'Rua XV de Novembro', '650', '', 'Centro', 'Curitiba', 'PR', '', 'Acesso às áreas técnicas exige agendamento com 48 h.', 1, now_utc, NULL),
-  ('30000000-0000-0000-0000-000000000005', 'Mercurio Retail Group Ltda', 'Mercurio', '56.789.012/0001-50', '096/3150843', '', 'operacoes@mercurioretail.com.br', '(51) 4002-5000', 'mercurioretail.com.br', 'Varejo',
+  ('30000000-0000-0000-0000-000000000005', 'Mercurio Retail Group Ltda', 'Mercurio', '56.789.012/0001-00', '096/3150843', '', 'operacoes@mercurioretail.com.br', '(51) 4002-5000', 'mercurioretail.com.br', 'Varejo',
    '90160-093', 'Av. Ipiranga', '1555', 'Bloco B', 'Azenha', 'Porto Alegre', 'RS', '', '', 1, now_utc, NULL)
-  ON DUPLICATE KEY UPDATE Name = VALUES(Name), TradeName = VALUES(TradeName), StateRegistration = VALUES(StateRegistration),
+  ON DUPLICATE KEY UPDATE Name = VALUES(Name), Cnpj = VALUES(Cnpj), TradeName = VALUES(TradeName), StateRegistration = VALUES(StateRegistration),
     MunicipalRegistration = VALUES(MunicipalRegistration), Email = VALUES(Email), Phone = VALUES(Phone), Website = VALUES(Website),
     Segment = VALUES(Segment), ZipCode = VALUES(ZipCode), Street = VALUES(Street), Number = VALUES(Number),
     Complement = VALUES(Complement), District = VALUES(District), City = VALUES(City), State = VALUES(State), Notes = VALUES(Notes);
@@ -299,6 +299,18 @@ BEGIN
   UPDATE Proposals p
   SET p.ExpectedDeliveryAt = DATE_ADD(p.ApprovedAt, INTERVAL p.MaxDeadlineDays DAY)
   WHERE p.Id LIKE '60000000-%' AND p.ApprovedAt IS NOT NULL;
+
+  -- Valores e emissão usados pelos painéis e pelo analytics: sem desconto, valor final = total,
+  -- interno/subcontratado a partir dos serviços congelados e emissão original = criação (Rev.00).
+  UPDATE Proposals p
+  SET p.DiscountAmount = 0,
+      p.FinalPrice = p.TotalPrice,
+      p.InternalValue = COALESCE((SELECT SUM(ps.LineTotal) FROM ProposalServices ps
+                                  WHERE ps.ProposalId = p.Id AND ps.Type = 'Interno'), 0),
+      p.SubcontractedValue = COALESCE((SELECT SUM(ps.LineTotal) FROM ProposalServices ps
+                                       WHERE ps.ProposalId = p.Id AND ps.Type = 'Externo'), 0),
+      p.OriginalIssuedAt = p.CreatedAt
+  WHERE p.Id LIKE '60000000-%';
 
   INSERT INTO ProposalEvents (Id, ProposalId, Type, FromValue, ToValue, UserId, UserName, CreatedAt, UpdatedAt)
   SELECT UUID(), p.Id, 'Created', NULL, CONCAT(p.Code, ' Rev.00'), owner_id, u.Name, p.CreatedAt, NULL

@@ -49,7 +49,7 @@ _, eq = call("POST", "/api/equipment", {"name": "Eq", "manufacturerId": man["id"
                                         "isActive": True, "technologies": [{"name": "Wi-Fi"}]}, token=COM, expect=201)
 _, sv = call("POST", "/api/services", {"equipmentId": eq["id"], "description": "S", "price": 100, "deadlineDays": 5, "type": 1,
                                        "roleHours": [{"role": "Engenheiro", "hours": 2, "hourlyRate": 30}]}, token=COM, expect=201)
-_, cl = call("POST", "/api/clients", {"name": "Cliente", "cnpj": "44.444.444/0001-44", "contacts": [{"name": "Ana", "email": "a@x.com", "phone": "1"}]},
+_, cl = call("POST", "/api/clients", {"name": "Cliente", "cnpj": "44.444.444/0001-91", "contacts": [{"name": "Ana", "email": "a@x.com", "phone": "1"}]},
              token=COM, expect=201)
 item = {"equipmentId": eq["id"], "technologyId": eq["technologies"][0]["id"], "equipmentQuantity": 1, "sampleQuantity": 0, "serviceIds": [sv["id"]]}
 _, p = call("POST", "/api/proposals", {"clientId": cl["id"], "items": [item]}, token=COM, expect=201)

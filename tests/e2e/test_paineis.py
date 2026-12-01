@@ -88,7 +88,7 @@ def client(name, cnpj):
     return c
 
 
-X, Y = client("Cliente X", "11.111.111/0001-11"), client("Cliente Y", "22.222.222/0001-22")
+X, Y = client("Cliente X", "11.111.111/0001-91"), client("Cliente Y", "22.222.222/0001-91")
 
 
 def item(eq, tech_index, qty, svcs, samples=0):

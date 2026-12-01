@@ -345,6 +345,17 @@ public class ProposalService
             throw new ArgumentException("Um ou mais serviços não foram encontrados.");
         }
 
+        // Serviço Externo nasce sem preço (cadastrado pelo Engenheiro) até o Comercial precificar.
+        var unpriced = services.Values
+            .Where(s => s.Type == ServiceType.Externo && s.Price <= 0m)
+            .Select(s => s.Description)
+            .ToList();
+        if (unpriced.Count > 0)
+        {
+            throw new ArgumentException(
+                $"O serviço Externo \"{string.Join("\", \"", unpriced)}\" ainda não tem preço. Peça ao Comercial para precificá-lo antes de incluir na proposta.");
+        }
+
         return new Catalog(equipments, services);
     }
 

@@ -31,6 +31,11 @@ public class ContactModel : BaseModel
             throw new ArgumentException("E-mail do contato é obrigatório.");
         }
 
+        if (!TextRules.IsEmail(email))
+        {
+            throw new ArgumentException($"E-mail do contato \"{name.Trim()}\" é inválido.");
+        }
+
         if (string.IsNullOrWhiteSpace(phone))
         {
             throw new ArgumentException("Telefone do contato é obrigatório.");

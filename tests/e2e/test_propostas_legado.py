@@ -139,7 +139,8 @@ _, lst = call("GET", "/api/proposals", token=COM, expect=200)
 check(np["id"] not in [x["id"] for x in lst] and rev["id"] in [x["id"] for x in lst], "lista padrão só traz revisão atual")
 
 # 8. Etapa / status e linha do tempo
-call("PUT", f"/api/proposals/{rev['id']}/stage", {"stage": 3}, token=ENG, expect=200)
+call("PUT", f"/api/proposals/{rev['id']}/stage", {"stage": 3}, token=ENG, expect=400)  # execução só depois de aprovada
+call("PUT", f"/api/proposals/{rev['id']}/stage", {"stage": 2}, token=ENG, expect=200)
 _, ap = call("POST", f"/api/proposals/{rev['id']}/approve", {"clientId": CLIENT}, token=COM, expect=200)
 check([ev["type"] for ev in ap["events"]] == ["Revised", "StageChanged", "StatusChanged"], f"linha do tempo {[ev['type'] for ev in ap['events']]}")
 call("POST", f"/api/proposals/{rev['id']}/revisions", {"items": items}, token=COM, expect=400)

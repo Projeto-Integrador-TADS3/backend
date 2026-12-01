@@ -15,4 +15,22 @@ public static class TextRules
 
         return clean;
     }
+
+    /// <summary>Formato básico de e-mail: algo@dominio.ext, sem espaços.</summary>
+    public static bool IsEmail(string? value) =>
+        System.Text.RegularExpressions.Regex.IsMatch(
+            Clean(value),
+            @"^[^@\s]+@[^@\s]+\.[^@\s]+$");
+
+    /// <summary>Valida um e-mail opcional: vazio passa; preenchido precisa ter formato válido.</summary>
+    public static string OptionalEmail(string? value, int max, string field)
+    {
+        var clean = Limit(value, max, field);
+        if (clean.Length > 0 && !IsEmail(clean))
+        {
+            throw new ArgumentException($"{field} inválido.");
+        }
+
+        return clean;
+    }
 }
