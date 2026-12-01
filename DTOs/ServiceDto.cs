@@ -22,6 +22,8 @@ public class ServiceDto
     public decimal? CommercialWeight { get; set; }
     public int DeadlineDays { get; set; }
     public ServiceType Type { get; set; }
+    /// <summary>Classificação NATEL (1 = Rastreável, 2 = Acreditado); null = sem selo.</summary>
+    public ServiceClassification? Classification { get; set; }
     public int Version { get; set; }
     public IEnumerable<ServiceRoleHourDto> RoleHours { get; set; } = [];
 }

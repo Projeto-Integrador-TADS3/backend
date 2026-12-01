@@ -9,15 +9,18 @@ public class ProposalNotifier
 {
     private readonly IHubContext<ProposalsHub> _hub;
     private readonly ILogger<ProposalNotifier> _logger;
+    private readonly Analytics.AnalyticsCache _analyticsCache;
 
-    public ProposalNotifier(IHubContext<ProposalsHub> hub, ILogger<ProposalNotifier> logger)
+    public ProposalNotifier(IHubContext<ProposalsHub> hub, ILogger<ProposalNotifier> logger, Analytics.AnalyticsCache analyticsCache)
     {
         _hub = hub;
         _logger = logger;
+        _analyticsCache = analyticsCache;
     }
 
     public async Task NotifyAsync(ProposalModel proposal, ProposalChangeAction action)
     {
+        _analyticsCache.Invalidate();
         try
         {
             await _hub.Clients.All.SendAsync(ProposalsHub.ProposalChanged, new

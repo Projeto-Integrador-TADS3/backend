@@ -38,6 +38,9 @@ public class ProposalListItemDto
     public int AgeDays { get; set; }
     public string LaboratoryName { get; set; } = string.Empty;
     public string CertificationBodyName { get; set; } = string.Empty;
+    /// <summary>Classificação NATEL da proposta (1 = Rastreável, 2 = Acreditado); null = sem selo.</summary>
+    public ServiceClassification? NatelClassification { get; set; }
+    public bool HasNatelSeal { get; set; }
     public List<DeliverableType> Deliverables { get; set; } = new();
     public DateOnly? RequestedAt { get; set; }
     public int? ResponseDays { get; set; }

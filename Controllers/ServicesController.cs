@@ -38,6 +38,37 @@ public class ServicesController : ControllerBase
         return Ok(items.Select(ToDto));
     }
 
+    /// <summary>
+    /// Pré-visualiza o selo NATEL e o modelo pré-preenchido para uma seleção de serviços,
+    /// antes de salvar a proposta. Retorna 400 se a seleção misturar Rastreável e Acreditado.
+    /// </summary>
+    [HttpGet("natel-preview")]
+    [ProducesResponseType(statusCode: 200, type: typeof(NatelSealDto))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
+    public async Task<ActionResult<NatelSealDto>> NatelPreview([FromQuery] List<Guid> serviceIds)
+    {
+        var ids = (serviceIds ?? []).Distinct().ToList();
+        var classifications = await _context.Services
+            .AsNoTracking()
+            .Where(s => ids.Contains(s.Id))
+            .Select(s => new { s.Id, s.Classification })
+            .ToListAsync();
+
+        if (classifications.Count != ids.Count)
+        {
+            return BadRequest(new { message = "Um ou mais serviços não foram encontrados." });
+        }
+
+        try
+        {
+            return Ok(Services.NatelMapper.ToDto(NatelSeal.Resolve(classifications.Select(c => c.Classification))));
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
+    }
+
     [HttpGet("{id}")]
     [ProducesResponseType(statusCode: 200, type: typeof(ServiceDto))]
     [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
@@ -68,9 +99,13 @@ public class ServicesController : ControllerBase
             return Forbid();
         }
 
-        if (req.Type == ServiceType.Externo && !isEngenheiro && !isComercial && !isAdmin)
+        // Externo é cadastrado exclusivamente pelo Engenheiro (análise crítica); Comercial e Admin não criam.
+        if (req.Type == ServiceType.Externo && !isEngenheiro)
         {
-            return Forbid();
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                message = "Apenas o Engenheiro pode cadastrar serviço Externo."
+            });
         }
 
         try
@@ -95,6 +130,7 @@ public class ServicesController : ControllerBase
                 legacyPrice,
                 req.DeadlineDays,
                 req.Type);
+            entity.UpdateClassification(req.Classification);
 
             var canManagePricing = isComercial || isAdmin;
             if (canManagePricing)
@@ -143,6 +179,11 @@ public class ServicesController : ControllerBase
 
         try
         {
+            if (req.ClassificationSpecified)
+            {
+                entity.UpdateClassification(req.Classification);
+            }
+
             if (isEngenheiroOnly)
             {
                 entity.UpdateOperationalDetails(req.Description, req.DeadlineDays);
@@ -233,6 +274,7 @@ public class ServicesController : ControllerBase
             Version = service.Version,
             DeadlineDays = service.DeadlineDays,
             Type = service.Type,
+            Classification = service.Classification,
             RoleHours = service.RoleHours
                 .OrderBy(item => item.Role)
                 .Select(item => new ServiceRoleHourDto
