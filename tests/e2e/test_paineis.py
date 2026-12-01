@@ -114,10 +114,15 @@ call("PUT", f"/api/proposals/{P5['id']}/stage", {"stage": 4}, token=ENG, expect=
 # datas (UTC, meio-dia para evitar borda de fuso)
 sql(f"UPDATE Proposals SET CreatedAt='2026-09-10 15:00:00', ApprovedAt='2026-09-12 15:00:00' WHERE Id='{P1['id']}'")
 sql(f"UPDATE Proposals SET CreatedAt='2026-10-05 15:00:00', ApprovedAt='2026-10-30 15:00:00' WHERE Id='{P2['id']}'")
-sql(f"UPDATE Proposals SET CreatedAt='2026-11-01 15:00:00' WHERE Id='{P3['id']}'")
+sql(f"UPDATE Proposals SET CreatedAt='2026-11-01 15:00:00', DecidedAt='2026-11-04 15:00:00' WHERE Id='{P3['id']}'")
+# as demais também ficam em datas fixas: sem isso o teste dependeria do mês em que roda
+sql(f"UPDATE Proposals SET CreatedAt='2026-11-10 15:00:00' WHERE Id='{P4['id']}'")
+sql(f"UPDATE Proposals SET CreatedAt='2026-11-12 15:00:00', ApprovedAt='2026-11-15 15:00:00' WHERE Id='{P5['id']}'")
 # simula o que a API grava na aprovação/decisão (as datas acima foram retroagidas à mão)
 sql("UPDATE Proposals SET DecidedAt = COALESCE(ApprovedAt, DecidedAt), "
     "ExpectedDeliveryAt = IF(ApprovedAt IS NULL, NULL, DATE_ADD(ApprovedAt, INTERVAL MaxDeadlineDays DAY))")
+# P2 (aprovada em outubro) precisa estar no prazo seja qual for o dia em que o teste roda; só a P1 é a atrasada
+sql(f"UPDATE Proposals SET ExpectedDeliveryAt = DATE_ADD(UTC_TIMESTAMP(), INTERVAL 30 DAY) WHERE Id='{P2['id']}'")
 
 # ---- listagem
 _, l = call("GET", "/api/proposals/list?year=2026&month=11", token=COM, expect=200)
