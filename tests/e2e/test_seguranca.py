@@ -91,7 +91,7 @@ _, eq = call("POST", "/api/equipment", {"name": "Eq", "manufacturerId": man["id"
                                         "isActive": True, "technologies": [{"name": "Wi-Fi"}]}, token=COM, expect=201)
 _, sv = call("POST", "/api/services", {"equipmentId": eq["id"], "description": "S", "price": 100, "deadlineDays": 5, "type": 1,
                                        "roleHours": [{"role": "Engenheiro", "hours": 2, "hourlyRate": 30}]}, token=COM, expect=201)
-_, cl = call("POST", "/api/clients", {"name": "Cliente", "cnpj": "33.333.333/0001-33",
+_, cl = call("POST", "/api/clients", {"name": "Cliente", "cnpj": "33.333.333/0001-91",
                                       "contacts": [{"name": "Ana", "email": "a@x.com", "phone": "1"}, {"name": "Bia", "email": "b@x.com", "phone": "2"}]},
              token=COM, expect=201)
 item = {"equipmentId": eq["id"], "technologyId": eq["technologies"][0]["id"], "equipmentQuantity": 3, "sampleQuantity": 1, "serviceIds": [sv["id"]]}
@@ -141,7 +141,7 @@ _, full = call("GET", f"/api/proposals/{rev['id']}", token=COM, expect=200)
 check(any(ev["userName"] == "Cliente (Ana Souza)" for ev in full["events"]), "link: linha do tempo registra quem aprovou")
 
 # ---- clientes/contatos
-call("PUT", f"/api/clients/{cl['id']}", {"name": "X", "cnpj": "33.333.333/0001-33", "contacts": []}, token=ENG, expect=403)
+call("PUT", f"/api/clients/{cl['id']}", {"name": "X", "cnpj": "33.333.333/0001-91", "contacts": []}, token=ENG, expect=403)
 contact = cl["contacts"][1]
 call("DELETE", f"/api/clients/{cl['id']}/contacts/{contact['id']}", token=ENG, expect=403)
 _, before = call("GET", f"/api/clients/{cl['id']}", token=COM, expect=200)

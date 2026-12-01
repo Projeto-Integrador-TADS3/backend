@@ -130,8 +130,8 @@ public class ClientsController : ControllerBase
     {
         try
         {
-            var cnpj = req.Cnpj.Trim();
-            if (await _context.Companies.AnyAsync(x => x.Cnpj == cnpj))
+            var cnpj = CnpjRules.Normalize(req.Cnpj);
+            if (await CnpjInUseAsync(cnpj, null))
             {
                 return BadRequest(new { message = "Já existe uma empresa com este CNPJ" });
             }
@@ -174,15 +174,14 @@ public class ClientsController : ControllerBase
             return NotFound(new { message = "Cliente não encontrado" });
         }
 
-        var cnpj = req.Cnpj.Trim();
-        if (!string.Equals(company.Cnpj, cnpj, StringComparison.OrdinalIgnoreCase)
-            && await _context.Companies.AnyAsync(x => x.Cnpj == cnpj && x.Id != id))
-        {
-            return BadRequest(new { message = "Já existe outra empresa com este CNPJ" });
-        }
-
         try
         {
+            var cnpj = CnpjRules.Normalize(req.Cnpj);
+            if (await CnpjInUseAsync(cnpj, id))
+            {
+                return BadRequest(new { message = "Já existe outra empresa com este CNPJ" });
+            }
+
             company.UpdateDetails(req.ToDetails() with { Cnpj = cnpj });
             if (req.Contacts != null)
             {
@@ -200,6 +199,16 @@ public class ClientsController : ControllerBase
         {
             return BadRequest(new { message = ex.Message });
         }
+    }
+
+    /// <summary>
+    /// Procura o CNPJ formatado e só com dígitos, que é como cadastros antigos podem estar gravados.
+    /// </summary>
+    private Task<bool> CnpjInUseAsync(string formattedCnpj, Guid? exceptId)
+    {
+        var digits = CnpjRules.Digits(formattedCnpj);
+        return _context.Companies.AnyAsync(x =>
+            (x.Cnpj == formattedCnpj || x.Cnpj == digits) && (exceptId == null || x.Id != exceptId));
     }
 
     [HttpDelete("{id}")]

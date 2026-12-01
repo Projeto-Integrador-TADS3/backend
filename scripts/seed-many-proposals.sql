@@ -156,6 +156,18 @@ BEGIN
   SET p.ExpectedDeliveryAt = DATE_ADD(p.ApprovedAt, INTERVAL p.MaxDeadlineDays DAY)
   WHERE p.Id LIKE '61000000-%' AND p.ApprovedAt IS NOT NULL;
 
+  -- Valores e emissão usados pelos painéis e pelo analytics: sem desconto, valor final = total,
+  -- interno/subcontratado a partir dos serviços congelados e emissão original = criação (Rev.00).
+  UPDATE Proposals p
+  SET p.DiscountAmount = 0,
+      p.FinalPrice = p.TotalPrice,
+      p.InternalValue = COALESCE((SELECT SUM(ps.LineTotal) FROM ProposalServices ps
+                                  WHERE ps.ProposalId = p.Id AND ps.Type = 'Interno'), 0),
+      p.SubcontractedValue = COALESCE((SELECT SUM(ps.LineTotal) FROM ProposalServices ps
+                                       WHERE ps.ProposalId = p.Id AND ps.Type = 'Externo'), 0),
+      p.OriginalIssuedAt = p.CreatedAt
+  WHERE p.Id LIKE '61000000-%';
+
   INSERT INTO ProposalEvents (Id, ProposalId, Type, FromValue, ToValue, UserId, UserName, CreatedAt, UpdatedAt)
   SELECT UUID(), p.Id, 'Created', NULL, CONCAT(p.Code, ' Rev.00'), owner_id, u.Name, p.CreatedAt, NULL
   FROM Proposals p JOIN Users u ON u.Id = owner_id
