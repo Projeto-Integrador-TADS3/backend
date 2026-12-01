@@ -75,9 +75,6 @@ public class S3StorageService : IS3StorageService
         await _s3.DeleteObjectAsync(_settings.BucketName, key, ct);
     }
 
-    public string BuildKey(string entity, Guid entityId, string fileExtension)
-    {
-        var ext = fileExtension.TrimStart('.').ToLowerInvariant();
-        return $"{entity}/{entityId}/{Guid.NewGuid():N}.{ext}";
-    }
+    public string BuildKey(string entity, Guid entityId, string fileExtension) =>
+        StorageKeys.Build(entity, entityId, fileExtension);
 }

@@ -38,6 +38,11 @@ services:
 
       ConnectionStrings__DefaultConnection: Server=mysql;Port=3306;Database=backend_tads3;User=tads3user;Password=tads3password;CharSet=utf8mb4;
 
+      # Fotos em disco por padrão (sem AWS). Para usar o S3 de verdade: STORAGE_PROVIDER=S3 no .env
+      # (com as credenciais abaixo; o lab as renova a cada ~4h: scripts/refresh-aws-creds.sh).
+      Storage__Provider: ${STORAGE_PROVIDER:-Local}
+      Storage__LocalPath: /app/storage
+
       AWS_REGION: ${AWS_REGION:-us-east-1}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
@@ -54,6 +59,7 @@ services:
 
     volumes:
       - ./logs:/app/logs
+      - uploads_data:/app/storage
 
     networks:
       - backend-network
@@ -94,3 +100,4 @@ networks:
 
 volumes:
   mysql_data:
+  uploads_data:
