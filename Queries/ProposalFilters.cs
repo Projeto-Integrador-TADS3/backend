@@ -152,6 +152,7 @@ public static class ProposalFilters
             PaymentTermsText = p.PaymentTermsText,
             LaboratoryName = p.LaboratoryName,
             CertificationBodyName = p.CertificationBodyName,
+            NatelClassification = p.NatelClassification,
             CertificationBodyReference = p.CertificationBodyReference,
             DeliverableCodes = p.DeliverableCodes,
             RequestedAt = p.RequestedAt,
@@ -195,6 +196,7 @@ public class ProposalRow
     public string PaymentTermsText { get; set; } = string.Empty;
     public string LaboratoryName { get; set; } = string.Empty;
     public string CertificationBodyName { get; set; } = string.Empty;
+    public Models.Enums.ServiceClassification? NatelClassification { get; set; }
     public string CertificationBodyReference { get; set; } = string.Empty;
     public string DeliverableCodes { get; set; } = string.Empty;
     public DateOnly? RequestedAt { get; set; }

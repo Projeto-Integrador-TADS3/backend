@@ -75,6 +75,8 @@ public class ProposalItemModel : BaseModel
             throw new ArgumentException($"Um ou mais serviços não pertencem ao equipamento {equipment.Name}.");
         }
 
+        NatelSeal.Resolve(services.Select(s => s.Classification));
+
         var analysis = equipment.CriticalAnalysis
             ?? throw new InvalidOperationException("Análise crítica do equipamento não carregada.");
 

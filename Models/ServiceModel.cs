@@ -15,6 +15,8 @@ public class ServiceModel : BaseModel, IVersionedEntity
     public decimal CommercialWeight { get; private set; }
     public int DeadlineDays { get; private set; }
     public ServiceType Type { get; private set; }
+    /// <summary>Classificação NATEL (Rastreável/Acreditado). Null = serviço sem selo.</summary>
+    public ServiceClassification? Classification { get; private set; }
     public int Version { get; private set; } = 1;
 
     public ICollection<ProposalServiceModel> ProposalServices { get; private set; } = new List<ProposalServiceModel>();
@@ -46,6 +48,12 @@ public class ServiceModel : BaseModel, IVersionedEntity
     {
         SetDescription(description);
         SetDeadlineDays(deadlineDays);
+        Touch();
+    }
+
+    public void UpdateClassification(ServiceClassification? classification)
+    {
+        SetClassification(classification);
         Touch();
     }
 
@@ -109,6 +117,7 @@ public class ServiceModel : BaseModel, IVersionedEntity
         EquipmentId,
         Description,
         Type = Type.ToString(),
+        Classification = Classification?.ToString(),
         DeadlineDays,
         Price,
         BasePrice,
@@ -189,6 +198,16 @@ public class ServiceModel : BaseModel, IVersionedEntity
         }
 
         DeadlineDays = deadlineDays;
+    }
+
+    private void SetClassification(ServiceClassification? classification)
+    {
+        if (classification.HasValue && !Enum.IsDefined(typeof(ServiceClassification), classification.Value))
+        {
+            throw new ArgumentException("Classificação NATEL inválida.");
+        }
+
+        Classification = classification;
     }
 
     private void SetType(ServiceType type)

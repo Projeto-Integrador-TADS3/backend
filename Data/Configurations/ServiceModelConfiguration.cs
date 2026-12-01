@@ -37,6 +37,11 @@ public class ServiceModelConfiguration : IEntityTypeConfiguration<ServiceModel>
             .HasConversion<string>()
             .HasMaxLength(20);
 
+        builder.Property(x => x.Classification)
+            .IsRequired(false)
+            .HasConversion<string>()
+            .HasMaxLength(20);
+
         builder.Property(x => x.Version).IsRequired().HasDefaultValue(1);
 
         builder.HasIndex(x => x.EquipmentId);

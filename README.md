@@ -106,6 +106,7 @@ Regras transversais:
 
 - **Valores monetários:** todo campo de valor nos DTOs é marcado com `[Money]` e omitido da resposta para quem não é Comercial ou Admin (`Utils/MoneySerialization.cs`). A API não inicia se algum DTO tiver um campo com nome de valor (`Price`, `Value`, `Revenue`…) sem classificação explícita, o que impede vazamentos por esquecimento. Os controllers também anulam esses valores antes de montar a resposta (`PriceRedaction`), como segunda camada de proteção. A única exceção são os DTOs marcados com `[ClientFacing]`, usados no link público, em que o cliente vê os valores da própria proposta.
 - **Erros:** violação de regra de negócio retorna `400`; gravações simultâneas conflitantes, como duas revisões da mesma proposta, retornam `409`; falhas inesperadas retornam `500` sem detalhes internos. O corpo é sempre `{ "message": "..." }` (`Utils/ApiExceptionHandler.cs`); em dados inválidos, vem também `errors` com as mensagens por campo. No Swagger, esse formato aparece como `ApiErrorDto`.
+- **Serviço Externo:** só o Engenheiro cadastra (`POST /api/services` com `type: 2` por Comercial ou Admin retorna `403`). Serviço Interno é cadastrado por Comercial ou Admin.
 - **Datas:** gravadas e retornadas em UTC (sufixo `Z`). Filtros e agrupamentos por dia ou mês seguem o horário de Brasília.
 
 ## Funcionalidades principais
@@ -114,6 +115,8 @@ Regras transversais:
 - **Itens com quantidades:** cada item combina um equipamento, uma tecnologia, a quantidade de equipamentos, a quantidade de amostras e um ou mais serviços. O subtotal é a soma dos serviços multiplicada pela quantidade de equipamentos.
 - **Revisões:** editar uma proposta cria uma nova revisão (Rev.00, Rev.01…). A anterior permanece congelada e é marcada como substituída.
 - **Uma pessoa edita por vez:** quem abre a edição de uma proposta recebe uma trava renovada automaticamente (`POST/DELETE /api/proposals/{id}/lock`), que vence em 2 minutos sem renovação (`ProposalLocks:LeaseSeconds`). Enquanto ela estiver ativa, os demais veem quem está editando e não conseguem revisar, aprovar, reprovar, mudar a etapa, excluir nem aceitar pelo link. Só um Admin pode assumir a edição de outra pessoa.
+- **Selo NATEL:** cada serviço do catálogo pode ser classificado como Rastreável (`1`) ou Acreditado (`2`). A classificação é copiada para a proposta, que recebe o selo e um modelo de texto pré-preenchido (`natel` no DTO da proposta). Uma proposta não pode misturar as duas classificações (`400`). `GET /api/services/natel-preview?serviceIds=...` mostra o selo antes de salvar.
+- **Analytics:** `GET /api/analytics/proposals-by-status`, `revenue-by-period?period=day|week|month`, `top-clients`, `top-services` e `average-deal-time`, com cache de 5 minutos invalidado a cada mudança de proposta.
 - **Linha do tempo:** criação, revisões e mudanças de status e de etapa ficam registradas com autor e data.
 - **Aceite pelo cliente:** `POST /api/proposals/{id}/share-link` gera um link assinado, válido por 30 dias. Com ele, o cliente consulta e responde a proposta sem login, sem ver a composição interna de custos.
 - **Versionamento de cadastros:** equipamentos, serviços, análises críticas, clientes e fabricantes guardam número de versão e uma cópia de cada versão (`GET /api/versions`).
@@ -126,6 +129,12 @@ Regras transversais:
 Com a API em ambiente de desenvolvimento (`ASPNETCORE_ENVIRONMENT=Development`), a documentação interativa fica em `http://localhost:5000/swagger`. Ela lista todos os endpoints, parâmetros e modelos de resposta e permite testar chamadas autenticadas pelo botão **Authorize**.
 
 ## Testes
+
+Testes unitários (regras de domínio, controllers com banco em memória e agregações de analytics):
+
+```bash
+dotnet test backend-tads3.Tests
+```
 
 Os testes ponta a ponta sobem um MySQL e a API em contêineres descartáveis e validam o comportamento real contra o banco:
 

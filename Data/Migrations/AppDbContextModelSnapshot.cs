@@ -928,6 +928,10 @@ namespace backend_tads3.Data.Migrations
                     b.Property<int>("MaxDeadlineDays")
                         .HasColumnType("int");
 
+                    b.Property<string>("NatelClassification")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
                     b.Property<string>("Notes")
                         .IsRequired()
                         .HasColumnType("longtext");
@@ -1037,6 +1041,8 @@ namespace backend_tads3.Data.Migrations
 
                     b.HasIndex("SupersededByProposalId", "CreatedAt");
 
+                    b.HasIndex("SupersededByProposalId", "Status", "ApprovedAt");
+
                     b.ToTable("Proposals", (string)null);
                 });
 
@@ -1065,6 +1071,10 @@ namespace backend_tads3.Data.Migrations
                     b.Property<decimal>("BasePriceAtTime")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Classification")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
 
                     b.Property<decimal>("CommercialPriceAtTime")
                         .HasPrecision(18, 2)
@@ -1184,6 +1194,10 @@ namespace backend_tads3.Data.Migrations
                     b.Property<decimal>("BasePrice")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Classification")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
 
                     b.Property<decimal>("CommercialPrice")
                         .HasPrecision(18, 2)

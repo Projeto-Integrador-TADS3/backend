@@ -14,6 +14,7 @@ public class ProposalServiceModel : BaseModel
     public int ServiceVersion { get; private set; }
     public string Description { get; private set; } = string.Empty;
     public ServiceType Type { get; private set; }
+    public ServiceClassification? Classification { get; private set; }
     public int DeadlineDays { get; private set; }
 
     public decimal PriceAtTime { get; private set; }
@@ -55,6 +56,7 @@ public class ProposalServiceModel : BaseModel
             ServiceVersion = service.Version,
             Description = service.Description,
             Type = service.Type,
+            Classification = service.Classification,
             DeadlineDays = service.DeadlineDays,
             PriceAtTime = service.Price,
             BasePriceAtTime = service.BasePrice,

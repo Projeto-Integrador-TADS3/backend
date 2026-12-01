@@ -88,9 +88,6 @@ public class DashboardController : ControllerBase
             TotalClients = await _context.Companies.CountAsync(),
             TotalServices = await _context.Services.CountAsync(),
             InternalServices = await _context.Services.CountAsync(s => s.Type == ServiceType.Interno),
-            ExternalServices = await _context.Services.CountAsync(s => s.Type == ServiceType.Externo),
-            TotalEquipments = equipmentsByManufacturer.Sum(item => item.TotalEquipments),
-            ActiveEquipments = equipmentsByManufacturer.Sum(item => item.ActiveEquipments),
             StatusBreakdown = proposals
                 .GroupBy(p => p.Status)
                 .OrderBy(group => group.Key)
