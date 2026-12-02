@@ -119,6 +119,8 @@ public class ServiceModel : BaseModel, IVersionedEntity
         Id,
         Version,
         EquipmentId,
+        EquipmentName = Equipment?.Name,
+        EquipmentModel = Equipment?.Model,
         TechnologyId,
         TechnologyName = Technology?.Name,
         Type = Type.ToString(),
@@ -136,9 +138,11 @@ public class ServiceModel : BaseModel, IVersionedEntity
             .ToList()
     };
 
-    public void UpdateEquipment(Guid equipmentId)
+    public void UpdateEquipment(EquipmentModel equipment)
     {
-        SetEquipmentId(equipmentId);
+        ArgumentNullException.ThrowIfNull(equipment);
+        SetEquipmentId(equipment.Id);
+        Equipment = equipment;
         Touch();
     }
 
@@ -176,8 +180,9 @@ public class ServiceModel : BaseModel, IVersionedEntity
 
     private void SetLegacyPricing(decimal price)
     {
+        // O preço-base vem só das horas por cargo (RecalculatePricing); copiar o preço aqui
+        // fazia o "preço base por horas" aparecer igual ao preço final sem nenhuma hora lançada.
         SetNonNegative(price, "Preço");
-        BasePrice = price;
         FinancialPrice = price;
         CommercialPrice = price;
         CommercialWeight = 100m;

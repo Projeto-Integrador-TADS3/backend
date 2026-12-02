@@ -171,6 +171,7 @@ public class ServicesController : ControllerBase
         var entity = await _context.Services
             .Include(s => s.RoleHours)
             .Include(s => s.Technology)
+            .Include(s => s.Equipment)
             .FirstOrDefaultAsync(s => s.Id == id);
         if (entity == null)
         {
@@ -215,7 +216,7 @@ public class ServicesController : ControllerBase
 
                 if (equipment.Id != entity.EquipmentId)
                 {
-                    entity.UpdateEquipment(equipment.Id);
+                    entity.UpdateEquipment(equipment);
                 }
 
                 entity.UpdateOperationalDetails(technology, req.DeadlineDays, req.EngineerHours, req.TechnicianHours);

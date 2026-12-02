@@ -236,4 +236,18 @@ public class ServicesControllerTests
         Assert.True(dto.HasSeal);
         Assert.Equal(ServiceClassification.Acreditado, dto.Classification);
     }
+
+    [Fact]
+    public void BasePrice_ComesOnlyFromRoleHours()
+    {
+        var service = TestData.Service(TestData.Equipment(), price: 1500m);
+        Assert.Equal(0m, service.BasePrice);
+
+        service.UpdateLegacyPrice(2000m);
+        Assert.Equal(0m, service.BasePrice);
+        Assert.Equal(2000m, service.Price);
+
+        service.ReplaceRoleHours(new[] { ("Engenheiro", 2m, 100m) });
+        Assert.Equal(200m, service.BasePrice);
+    }
 }
