@@ -35,11 +35,14 @@ BEGIN
   CREATE TEMPORARY TABLE SeedEquipments (Rn INT AUTO_INCREMENT PRIMARY KEY, Id CHAR(36), TechnologyId CHAR(36));
   INSERT INTO SeedEquipments (Id, TechnologyId)
   SELECT e.Id,
-         (SELECT t.Id FROM EquipmentTechnologies t WHERE t.EquipmentId = e.Id ORDER BY t.CreatedAt, t.Name LIMIT 1)
+         (SELECT t.Id FROM EquipmentTechnologies t
+          WHERE t.EquipmentId = e.Id
+            AND EXISTS (SELECT 1 FROM Services s WHERE s.EquipmentId = e.Id AND s.TechnologyId = t.TechnologyId)
+          ORDER BY t.CreatedAt, t.Name LIMIT 1)
   FROM Equipments e
   WHERE e.IsActive = 1
-    AND EXISTS (SELECT 1 FROM EquipmentTechnologies t WHERE t.EquipmentId = e.Id)
-    AND EXISTS (SELECT 1 FROM Services s WHERE s.EquipmentId = e.Id)
+    AND EXISTS (SELECT 1 FROM EquipmentTechnologies t JOIN Services s ON s.EquipmentId = t.EquipmentId AND s.TechnologyId = t.TechnologyId
+                WHERE t.EquipmentId = e.Id)
   ORDER BY e.CreatedAt, e.Id;
 
   SELECT COUNT(*) INTO client_count FROM SeedClients;
@@ -110,22 +113,23 @@ BEGIN
     EngineerHours, TechnicianHours, EquipmentQuantity, SampleQuantity, Subtotal, CreatedAt, UpdatedAt)
   SELECT
     si.Id, si.ProposalId, si.Ord, e.Id, e.Version, e.Name, e.Model,
-    m.Id, m.Name, e.Requirement, COALESCE(e.Scope, ''), t.Id, t.Name, t.Description,
-    ca.Id, ca.Version, ca.Title, ca.Content, ca.EngineerHours, ca.TechnicianHours,
+    m.Id, m.Name, '', '', t.Id, t.Name, t.Description,
+    '00000000-0000-0000-0000-000000000000', 0, '', '', 0, 0,
     1 + (si.N MOD 12), si.N MOD 3, 0, p.CreatedAt, NULL
   FROM SeedItem si
   JOIN Proposals p ON p.Id = si.ProposalId
   JOIN Equipments e ON e.Id = si.EquipmentId
   JOIN Manufacturers m ON m.Id = e.ManufacturerId
-  JOIN CriticalAnalyses ca ON ca.Id = e.CriticalAnalysisId
   JOIN EquipmentTechnologies t ON t.Id = si.TechnologyId;
 
   INSERT INTO ProposalServices (
-    Id, ProposalId, ProposalItemId, ServiceId, ServiceVersion, Description, Type, DeadlineDays,
+    Id, ProposalId, ProposalItemId, ServiceId, ServiceVersion, Description, Type, Classification, DeadlineDays,
     PriceAtTime, BasePriceAtTime, FinancialPriceAtTime, CommercialPriceAtTime, CommercialWeightAtTime,
     Quantity, LineTotal, RoleHoursJson, CreatedAt, UpdatedAt)
   SELECT
-    UUID(), i.ProposalId, i.Id, s.Id, s.Version, s.Description, s.Type, s.DeadlineDays,
+    UUID(), i.ProposalId, i.Id, s.Id, s.Version,
+    CONCAT(IF(e.Type = 'Calibracao', 'Calibração', 'Ensaio'), ' de ', i.TechnologyName, ' — ', e.Name), s.Type,
+    IF(e.IsAccredited = 1, 'Acreditado', NULL), s.DeadlineDays,
     s.Price, s.BasePrice, s.FinancialPrice, s.CommercialPrice, s.CommercialWeight,
     i.EquipmentQuantity, ROUND(s.Price * i.EquipmentQuantity, 2),
     COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT('Role', r.Role, 'Hours', r.Hours, 'HourlyRate', r.HourlyRate,
@@ -134,13 +138,24 @@ BEGIN
     i.CreatedAt, NULL
   FROM ProposalItems i
   JOIN SeedItem si ON si.Id = i.Id
+  JOIN Equipments e ON e.Id = i.EquipmentId
+  JOIN EquipmentTechnologies et ON et.Id = i.TechnologyId
   JOIN (
-    SELECT x.*, ROW_NUMBER() OVER (PARTITION BY x.EquipmentId ORDER BY x.CreatedAt, x.Id) AS rn FROM Services x
-  ) s ON s.EquipmentId = i.EquipmentId AND s.rn <= 1 + (si.N MOD 2);
+    SELECT x.*, ROW_NUMBER() OVER (PARTITION BY x.EquipmentId, x.TechnologyId ORDER BY x.CreatedAt, x.Id) AS rn FROM Services x
+  ) s ON s.EquipmentId = i.EquipmentId AND s.TechnologyId = et.TechnologyId AND s.rn <= 1 + (si.N MOD 2);
 
   UPDATE ProposalItems i
-  SET i.Subtotal = (SELECT COALESCE(SUM(ps.LineTotal), 0) FROM ProposalServices ps WHERE ps.ProposalItemId = i.Id)
+  SET i.Subtotal = (SELECT COALESCE(SUM(ps.LineTotal), 0) FROM ProposalServices ps WHERE ps.ProposalItemId = i.Id),
+      i.EngineerHours = (SELECT COALESCE(SUM(s.EngineerHours), 0) FROM ProposalServices ps JOIN Services s ON s.Id = ps.ServiceId WHERE ps.ProposalItemId = i.Id),
+      i.TechnicianHours = (SELECT COALESCE(SUM(s.TechnicianHours), 0) FROM ProposalServices ps JOIN Services s ON s.Id = ps.ServiceId WHERE ps.ProposalItemId = i.Id)
   WHERE i.ProposalId LIKE '61000000-%';
+
+  -- Selo Anatel automático para propostas com equipamento acreditado.
+  UPDATE Proposals p
+  SET p.NatelClassification = 'Acreditado',
+      p.DeliverableCodes = ',3,'
+  WHERE p.Id LIKE '61000000-%'
+    AND EXISTS (SELECT 1 FROM ProposalServices ps WHERE ps.ProposalId = p.Id AND ps.Classification = 'Acreditado');
 
   UPDATE Proposals p
   JOIN SeedProposal sp ON sp.Id = p.Id

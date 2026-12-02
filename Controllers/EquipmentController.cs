@@ -14,11 +14,13 @@ public class EquipmentController : ControllerBase
 {
     private readonly AppDbContext _context;
     private readonly Services.Storage.IS3StorageService _storage;
+    private readonly Services.EquipmentCatalog _catalog;
 
-    public EquipmentController(AppDbContext context, Services.Storage.IS3StorageService storage)
+    public EquipmentController(AppDbContext context, Services.Storage.IS3StorageService storage, Services.EquipmentCatalog catalog)
     {
         _context = context;
         _storage = storage;
+        _catalog = catalog;
     }
 
     [HttpGet]
@@ -37,7 +39,9 @@ public class EquipmentController : ControllerBase
         if (!string.IsNullOrWhiteSpace(search))
         {
             var s = search.ToLower();
-            query = query.Where(e => e.Name.ToLower().Contains(s) || e.Model.ToLower().Contains(s));
+            query = query.Where(e => e.Name.ToLower().Contains(s)
+                || e.Model.ToLower().Contains(s)
+                || (e.Manufacturer != null && e.Manufacturer.Name.ToLower().Contains(s)));
         }
 
         if (manufacturerId.HasValue)
@@ -51,6 +55,43 @@ public class EquipmentController : ControllerBase
             dtos.Add(await ToDtoAsync(eq));
         }
         return Ok(dtos);
+    }
+
+    /// <summary>Catálogo de tecnologias (dropdown de seleção).</summary>
+    [HttpGet("technologies")]
+    [ProducesResponseType(statusCode: 200, type: typeof(IEnumerable<TechnologyDto>))]
+    public async Task<ActionResult<IEnumerable<TechnologyDto>>> GetTechnologies([FromQuery] string? search)
+    {
+        var query = _context.Technologies.AsNoTracking();
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(t => t.Name.ToLower().Contains(term));
+        }
+
+        return Ok(await query
+            .OrderBy(t => t.Name)
+            .Select(t => new TechnologyDto { Id = t.Id, Name = t.Name })
+            .ToListAsync());
+    }
+
+    /// <summary>Salva uma tecnologia no catálogo (ou devolve a existente com o mesmo nome).</summary>
+    [HttpPost("technologies")]
+    [Authorize(Roles = Utils.CatalogRoles.Editors)]
+    [ProducesResponseType(statusCode: 200, type: typeof(TechnologyDto))]
+    [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
+    public async Task<ActionResult<TechnologyDto>> CreateTechnology([FromBody] CreateTechnologyRequest req)
+    {
+        try
+        {
+            var technology = await _catalog.ResolveTechnologyAsync(null, req.Name);
+            await _context.SaveChangesAsync();
+            return Ok(new TechnologyDto { Id = technology.Id, Name = technology.Name });
+        }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(new { message = ex.Message });
+        }
     }
 
     [HttpGet("{id}")]
@@ -67,30 +108,22 @@ public class EquipmentController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize]
+    [Authorize(Roles = Utils.CatalogRoles.Editors)]
     [ProducesResponseType(statusCode: 201, type: typeof(EquipmentDto))]
     [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<EquipmentDto>> Create([FromBody] CreateEquipmentRequest req)
     {
         try
         {
-            // validate manufacturer exists
-            var manufacturer = await _context.Manufacturers.FindAsync(req.ManufacturerId);
-            if (manufacturer == null) return BadRequest(new { message = "Fabricante não encontrado" });
-            // validate critical analysis exists
-            var criticalAnalysis = await _context.CriticalAnalyses.FindAsync(req.CriticalAnalysisId);
-            if (criticalAnalysis == null) return BadRequest(new { message = "Análise crítica não encontrada" });
-            // check duplicates (same name, manufacturer, model)
-            var exists = _context.Equipments.Any(e => e.Name == req.Name && e.ManufacturerId == req.ManufacturerId && e.Model == req.Model);
+            var name = (req.Name ?? string.Empty).Trim();
+            var model = (req.Model ?? string.Empty).Trim();
+            var exists = await _context.Equipments.AnyAsync(e => e.Name == name && e.ManufacturerId == req.ManufacturerId && e.Model == model);
             if (exists) return BadRequest(new { message = "Equipamento já existe" });
 
-            var entity = new EquipmentModel(req.Name, req.ManufacturerId, req.Model, req.Requirement, req.Scope, req.CriticalAnalysisId, req.IsActive);
-            entity.SyncTechnologies(ToTechnologyTuples(req.Technologies));
-            _context.Equipments.Add(entity);
+            var entity = await _catalog.CreateAsync(req);
             await _context.SaveChangesAsync();
 
             var dto = await ToDtoAsync(entity);
-
             return CreatedAtAction(nameof(GetById), new { id = dto.Id }, dto);
         }
         catch (ArgumentException ex)
@@ -100,7 +133,7 @@ public class EquipmentController : ControllerBase
     }
 
     [HttpPut("{id}")]
-    [Authorize]
+    [Authorize(Roles = Utils.CatalogRoles.Editors)]
     [ProducesResponseType(statusCode: 200, type: typeof(EquipmentDto))]
     [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
@@ -110,27 +143,11 @@ public class EquipmentController : ControllerBase
             .FirstOrDefaultAsync(e => e.Id == id);
         if (entity == null) return NotFound(new { message = "Equipamento não encontrado" });
 
-        var manufacturer = await _context.Manufacturers.FindAsync(req.ManufacturerId);
-        if (manufacturer == null) return BadRequest(new { message = "Fabricante não encontrado" });
-
-        var criticalAnalysis = await _context.CriticalAnalyses.FindAsync(req.CriticalAnalysisId);
-        if (criticalAnalysis == null) return BadRequest(new { message = "Análise crítica não encontrada" });
-
         try
         {
-            entity.UpdateDetails(req.Name, req.ManufacturerId, req.Model, req.Requirement, req.Scope, req.CriticalAnalysisId);
-            var removed = entity.SyncTechnologies(ToTechnologyTuples(req.Technologies));
-            _context.EquipmentTechnologies.RemoveRange(removed);
-            if (req.IsActive != entity.IsActive)
-            {
-                if (req.IsActive) entity.Activate();
-                else entity.Deactivate();
-            }
+            await _catalog.UpdateAsync(entity, req);
             await _context.SaveChangesAsync();
-
-            var dto = await ToDtoAsync(entity);
-
-            return Ok(dto);
+            return Ok(await ToDtoAsync(entity));
         }
         catch (ArgumentException ex)
         {
@@ -139,7 +156,7 @@ public class EquipmentController : ControllerBase
     }
 
     [HttpPatch("{id}/toggle")]
-    [Authorize]
+    [Authorize(Roles = Utils.CatalogRoles.Editors)]
     [ProducesResponseType(statusCode: 200, type: typeof(EquipmentDto))]
     [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<EquipmentDto>> Toggle([FromRoute] Guid id)
@@ -159,7 +176,7 @@ public class EquipmentController : ControllerBase
     }
 
     [HttpDelete("{id}")]
-    [Authorize]
+    [Authorize(Roles = Utils.CatalogRoles.Editors)]
     [ProducesResponseType(statusCode: 204)]
     [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
@@ -187,15 +204,7 @@ public class EquipmentController : ControllerBase
     }
 
     private static IQueryable<EquipmentModel> WithDetails(IQueryable<EquipmentModel> query) =>
-        query
-            .Include(e => e.Photos)
-            .Include(e => e.Technologies)
-            .Include(e => e.Manufacturer)
-            .AsSplitQuery();
-
-    private static IEnumerable<(Guid? Id, string Name, string? Description)> ToTechnologyTuples(
-        IEnumerable<EquipmentTechnologyRequest>? technologies) =>
-        (technologies ?? []).Select(t => (t.Id, t.Name, t.Description));
+        Services.EquipmentCatalog.WithDetails(query);
 
     private async Task<EquipmentDto> ToDtoAsync(Models.EquipmentModel eq)
     {
@@ -216,18 +225,19 @@ public class EquipmentController : ControllerBase
             Name = eq.Name,
             ManufacturerId = eq.ManufacturerId,
             Model = eq.Model,
+            ManufacturerModelId = eq.ManufacturerModelId,
             ManufacturerName = eq.Manufacturer?.Name ?? string.Empty,
+            Type = eq.Type,
+            IsAccredited = eq.IsAccredited,
+            SourceEquipmentId = eq.SourceEquipmentId,
             Technologies = eq.Technologies
                 .OrderBy(t => t.CreatedAt)
                 .ThenBy(t => t.Name)
-                .Select(t => new EquipmentTechnologyDto { Id = t.Id, Name = t.Name, Description = t.Description })
+                .Select(t => new EquipmentTechnologyDto { Id = t.Id, TechnologyId = t.TechnologyId, Name = t.Name, Scope = t.Description })
                 .ToList(),
             Version = eq.Version,
             CreatedAt = eq.CreatedAt,
             UpdatedAt = eq.UpdatedAt,
-            Requirement = eq.Requirement,
-            Scope = eq.Scope ?? string.Empty,
-            CriticalAnalysisId = eq.CriticalAnalysisId,
             IsActive = eq.IsActive,
             Photos = photos
         };

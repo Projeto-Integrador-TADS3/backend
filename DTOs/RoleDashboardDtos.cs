@@ -206,8 +206,9 @@ public class EngineeringCatalogHealthDto
 {
     public int ActiveEquipments { get; set; }
     public int InactiveEquipments { get; set; }
-    public int CriticalAnalyses { get; set; }
-    public List<CatalogIssueDto> AnalysesWithoutHours { get; set; } = new();
+    public int Services { get; set; }
+    /// <summary>Serviços sem horas de engenheiro e de técnico definidas.</summary>
+    public List<CatalogIssueDto> ServicesWithoutHours { get; set; } = new();
     public List<CatalogIssueDto> EquipmentsWithoutServices { get; set; } = new();
 }
 

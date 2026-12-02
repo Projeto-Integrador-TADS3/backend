@@ -33,23 +33,32 @@ public class EquipmentModelConfiguration : IEntityTypeConfiguration<EquipmentMod
             .HasForeignKey(x => x.EquipmentId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.Property(x => x.Requirement)
+        builder.Property(x => x.Type)
             .IsRequired()
-            .HasMaxLength(40);
+            .HasConversion<string>()
+            .HasMaxLength(20)
+            .HasDefaultValue(Models.Enums.EquipmentType.Ensaio);
 
-        builder.Property(x => x.Scope)
-            .IsRequired(false)
-            .HasColumnType("longtext");
+        builder.Property(x => x.IsAccredited)
+            .IsRequired()
+            .HasDefaultValue(false);
 
-        builder.Property(x => x.CriticalAnalysisId)
-            .IsRequired();
+        builder.HasOne(x => x.ManufacturerModel)
+            .WithMany()
+            .HasForeignKey(x => x.ManufacturerModelId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<EquipmentModel>()
+            .WithMany()
+            .HasForeignKey(x => x.SourceEquipmentId)
+            .OnDelete(DeleteBehavior.SetNull);
 
         builder.Property(x => x.IsActive)
             .IsRequired()
             .HasDefaultValue(true);
 
         builder.HasIndex(x => x.ManufacturerId);
-        builder.HasIndex(x => x.CriticalAnalysisId);
+        builder.HasIndex(x => x.ManufacturerModelId);
 
         builder.HasMany(x => x.Services)
             .WithOne(x => x.Equipment)

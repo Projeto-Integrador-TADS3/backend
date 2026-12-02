@@ -270,12 +270,16 @@ public class RoleDashboardService
         {
             ActiveEquipments = await _context.Equipments.CountAsync(e => e.IsActive),
             InactiveEquipments = await _context.Equipments.CountAsync(e => !e.IsActive),
-            CriticalAnalyses = await _context.CriticalAnalyses.CountAsync(),
-            AnalysesWithoutHours = await _context.CriticalAnalyses
-                .Where(a => a.EngineerHours == 0m && a.TechnicianHours == 0m)
-                .OrderBy(a => a.Title)
-                .Select(a => new CatalogIssueDto { Id = a.Id, Name = a.Title })
-                .ToListAsync(),
+            Services = await _context.Services.CountAsync(),
+            ServicesWithoutHours = (await _context.Services
+                    .AsNoTracking()
+                    .Include(s => s.Technology)
+                    .Include(s => s.Equipment)
+                    .Where(s => s.EngineerHours == 0m && s.TechnicianHours == 0m)
+                    .ToListAsync())
+                .Select(s => new CatalogIssueDto { Id = s.Id, Name = ServiceLabel.Describe(s) })
+                .OrderBy(s => s.Name)
+                .ToList(),
             EquipmentsWithoutServices = await _context.Equipments
                 .Where(e => e.IsActive && !e.Services.Any())
                 .OrderBy(e => e.Name)

@@ -27,7 +27,8 @@ public class AppDbContext : DbContext
     public DbSet<ManufacturerModel> Manufacturers => Set<ManufacturerModel>();
     public DbSet<EquipmentModel> Equipments => Set<EquipmentModel>();
     public DbSet<EquipmentPhotoModel> EquipmentPhotos => Set<EquipmentPhotoModel>();
-    public DbSet<CriticalAnalysisModel> CriticalAnalyses => Set<CriticalAnalysisModel>();
+    public DbSet<TechnologyModel> Technologies => Set<TechnologyModel>();
+    public DbSet<ManufacturerModelEntry> ManufacturerModels => Set<ManufacturerModelEntry>();
     public DbSet<ServiceModel> Services => Set<ServiceModel>();
     public DbSet<ServiceRoleHourModel> ServiceRoleHours => Set<ServiceRoleHourModel>();
     public DbSet<ProposalModel> Proposals => Set<ProposalModel>();

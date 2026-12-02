@@ -57,29 +57,32 @@ for role in ("comercial", "engenheiro", "admin"):
 COM, ENG, ADM = tok["comercial"], tok["engenheiro"], tok["admin"]
 
 # ---- catálogo
-_, man = call("POST", "/api/manufacturers", {"name": "Fab"}, token=COM, expect=201)
-_, ca1 = call("POST", "/api/criticalanalyses", {"title": "CA1", "content": "x", "engineerHours": 8, "technicianHours": 4}, token=COM, expect=201)
-_, ca2 = call("POST", "/api/criticalanalyses", {"title": "CA2", "content": "y"}, token=COM, expect=201)
+# Cadastros técnicos são do Engenheiro e do Admin; o Comercial só visualiza.
+call("POST", "/api/manufacturers", {"name": "Fab Comercial"}, token=COM, expect=403)
+_, man = call("POST", "/api/manufacturers", {"name": "Fab"}, token=ADM, expect=201)
 
 
-def equipment(name, techs, ca):
-    _, e = call("POST", "/api/equipment", {"name": name, "manufacturerId": man["id"], "model": "M", "requirement": "R",
-                                            "criticalAnalysisId": ca["id"], "isActive": True,
-                                            "technologies": [{"name": t} for t in techs]}, token=COM, expect=201)
+def equipment(name, techs):
+    _, e = call("POST", "/api/equipment", {"name": name, "manufacturerId": man["id"], "model": "M", "type": 1,
+                                            "isAccredited": False, "isActive": True,
+                                            "technologies": [{"name": t, "scope": f"<p>{t}</p>"} for t in techs]}, token=ADM, expect=201)
     return e
 
 
-A = equipment("Equip A", ["Wi-Fi", "LoRa"], ca1)
-Bq = equipment("Equip B", ["BLE"], ca1)
-C = equipment("Equip C", ["NFC"], ca2)
+A = equipment("Equip A", ["Wi-Fi", "LoRa"])
+Bq = equipment("Equip B", ["BLE"])
+C = equipment("Equip C", ["NFC"])
 
 
-def service(eq, desc, price, days):
-    _, s = call("POST", "/api/services", {"equipmentId": eq["id"], "description": desc, "price": price, "deadlineDays": days, "type": 1}, token=COM, expect=201)
+def service(eq, tech_index, price, days, hours=(8, 4)):
+    _, s = call("POST", "/api/services", {"equipmentId": eq["id"], "technologyId": eq["technologies"][tech_index]["technologyId"],
+                                          "price": price, "deadlineDays": days, "type": 1,
+                                          "engineerHours": hours[0], "technicianHours": hours[1]}, token=ADM, expect=201)
     return s
 
 
-s1, s2, s3 = service(A, "S1", 100, 10), service(A, "S2", 50, 20), service(Bq, "S3", 200, 5)
+s1, s2, s3 = service(A, 0, 100, 10), service(A, 1, 50, 20), service(Bq, 0, 200, 5)
+s4 = service(C, 0, 10, 1, hours=(0, 0))
 
 
 def client(name, cnpj):
@@ -176,8 +179,8 @@ check((k["openExecution"], k["overdue"], k["inExecution"], k["awaitingStart"]) =
 check(k["openEngineerHours"] == 24 and k["openTechnicianHours"] == 12, "engenharia: horas em aberto 24/12")
 check(k["openEquipmentQuantity"] == 13 and k["pendingTechnicalAnalysis"] == 1, "engenharia: equipamentos a testar e pendentes de análise")
 check(g["queue"][0]["id"] == P1["id"] and g["queue"][0]["daysRemaining"] < 0, "engenharia: atrasada no topo da fila")
-check({c["name"] for c in g["catalog"]["analysesWithoutHours"]} == {"CA2"}, "engenharia: análise sem horas")
-check({c["name"] for c in g["catalog"]["equipmentsWithoutServices"]} == {"Equip C"}, "engenharia: equipamento sem serviço")
+check({c["name"] for c in g["catalog"]["servicesWithoutHours"]} == {"Ensaio de NFC — Equip C"}, "engenharia: serviço sem horas")
+check(g["catalog"]["equipmentsWithoutServices"] == [], "engenharia: todo equipamento tem serviço")
 check({t["technologyName"] for t in g["technologies"]} == {"Wi-Fi", "BLE", "LoRa"}, "engenharia: tecnologias em demanda")
 _, g = call("GET", "/api/dashboard/engineering?year=2026&month=10", token=ADM, expect=200)
 check(g["kpis"]["approvedInPeriod"] == 1 and g["kpis"]["openExecution"] == 2, "engenharia out/26: aprovadas no período por data de aprovação; fila ignora período")

@@ -166,6 +166,7 @@ builder.Services.AddScoped<ProposalCodeGenerator>();
 builder.Services.AddScoped<ProposalNotifier>();
 builder.Services.AddScoped<ProposalEditLocks>();
 builder.Services.AddScoped<ProposalService>();
+builder.Services.AddScoped<EquipmentCatalog>();
 builder.Services.AddScoped<RoleDashboardService>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<Services.Analytics.AnalyticsCache>();
