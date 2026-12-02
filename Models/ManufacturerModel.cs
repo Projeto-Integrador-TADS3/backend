@@ -7,6 +7,8 @@ public class ManufacturerModel : BaseModel, IVersionedEntity
 
     public ICollection<EquipmentModel> Equipments { get; private set; } = new List<EquipmentModel>();
 
+    public ICollection<ManufacturerModelEntry> ModelEntries { get; private set; } = new List<ManufacturerModelEntry>();
+
     public ManufacturerModel(string name)
     {
         SetName(name);

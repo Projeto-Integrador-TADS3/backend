@@ -78,19 +78,19 @@ call("PUT", f"/api/users/{adm_id}", {"name": "Admin Teste", "email": "admin@t.co
 print("OK   usuários: só Admin edita; último Admin não perde o papel")
 
 # ---- anônimo bloqueado
-for path in ["/api/proposals", "/api/services", "/api/equipment", "/api/clients", "/api/criticalanalyses",
+for path in ["/api/proposals", "/api/services", "/api/equipment", "/api/clients", "/api/equipment/technologies",
              "/api/dashboard/summary", "/api/versions?entityName=Service&entityId=00000000-0000-0000-0000-000000000001"]:
     call("GET", path, expect=401)
 call("GET", "/api/health/check", expect=200)
 print("OK   anônimo: endpoints de dados exigem login (health continua aberto)")
 
 # ---- catálogo + proposta
-_, man = call("POST", "/api/manufacturers", {"name": "Fab"}, token=COM, expect=201)
-_, ca = call("POST", "/api/criticalanalyses", {"title": "CA", "content": "c", "engineerHours": 8, "technicianHours": 4}, token=COM, expect=201)
-_, eq = call("POST", "/api/equipment", {"name": "Eq", "manufacturerId": man["id"], "model": "M", "requirement": "R", "criticalAnalysisId": ca["id"],
-                                        "isActive": True, "technologies": [{"name": "Wi-Fi"}]}, token=COM, expect=201)
-_, sv = call("POST", "/api/services", {"equipmentId": eq["id"], "description": "S", "price": 100, "deadlineDays": 5, "type": 1,
-                                       "roleHours": [{"role": "Engenheiro", "hours": 2, "hourlyRate": 30}]}, token=COM, expect=201)
+_, man = call("POST", "/api/manufacturers", {"name": "Fab"}, token=ADM, expect=201)
+_, eq = call("POST", "/api/equipment", {"name": "Eq", "manufacturerId": man["id"], "model": "M", "type": 1, "isAccredited": False,
+                                        "isActive": True, "technologies": [{"name": "Wi-Fi", "scope": "<p>2,4 GHz</p>"}]}, token=ADM, expect=201)
+_, sv = call("POST", "/api/services", {"equipmentId": eq["id"], "technologyId": eq["technologies"][0]["technologyId"], "price": 100,
+                                       "deadlineDays": 5, "type": 1, "engineerHours": 8, "technicianHours": 4,
+                                       "roleHours": [{"role": "Engenheiro", "hours": 2, "hourlyRate": 30}]}, token=ADM, expect=201)
 _, cl = call("POST", "/api/clients", {"name": "Cliente", "cnpj": "33.333.333/0001-91",
                                       "contacts": [{"name": "Ana", "email": "a@x.com", "phone": "1"}, {"name": "Bia", "email": "b@x.com", "phone": "2"}]},
              token=COM, expect=201)

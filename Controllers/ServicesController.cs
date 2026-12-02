@@ -15,23 +15,36 @@ using Utils;
 public class ServicesController : ControllerBase
 {
     private readonly AppDbContext _context;
+    private readonly Services.EquipmentCatalog _catalog;
 
-    public ServicesController(AppDbContext context)
+    public ServicesController(AppDbContext context, Services.EquipmentCatalog? catalog = null)
     {
         _context = context;
+        _catalog = catalog ?? new Services.EquipmentCatalog(context);
     }
+
+    private IQueryable<ServiceModel> WithDetails(IQueryable<ServiceModel> query) =>
+        query
+            .Include(s => s.RoleHours)
+            .Include(s => s.Technology)
+            .Include(s => s.Equipment)
+                .ThenInclude(e => e!.Technologies)
+            .AsSplitQuery();
 
     [HttpGet]
     [ProducesResponseType(statusCode: 200, type: typeof(IEnumerable<ServiceDto>))]
-    public async Task<ActionResult<IEnumerable<ServiceDto>>> GetAll([FromQuery] Guid? equipmentId)
+    public async Task<ActionResult<IEnumerable<ServiceDto>>> GetAll([FromQuery] Guid? equipmentId, [FromQuery] Guid? technologyId)
     {
-        var query = _context.Services
-            .Include(s => s.RoleHours)
-            .AsNoTracking();
+        var query = WithDetails(_context.Services).AsNoTracking();
 
         if (equipmentId.HasValue)
         {
             query = query.Where(s => s.EquipmentId == equipmentId.Value);
+        }
+
+        if (technologyId.HasValue)
+        {
+            query = query.Where(s => s.TechnologyId == technologyId.Value);
         }
 
         var items = await query.OrderByDescending(s => s.CreatedAt).ToListAsync();
@@ -39,8 +52,8 @@ public class ServicesController : ControllerBase
     }
 
     /// <summary>
-    /// Pré-visualiza o selo NATEL e o modelo pré-preenchido para uma seleção de serviços,
-    /// antes de salvar a proposta. Retorna 400 se a seleção misturar Rastreável e Acreditado.
+    /// Pré-visualiza o selo Anatel para uma seleção de serviços antes de salvar a proposta.
+    /// O selo vem do equipamento: havendo equipamento acreditado, a proposta recebe o selo.
     /// </summary>
     [HttpGet("natel-preview")]
     [ProducesResponseType(statusCode: 200, type: typeof(NatelSealDto))]
@@ -48,25 +61,20 @@ public class ServicesController : ControllerBase
     public async Task<ActionResult<NatelSealDto>> NatelPreview([FromQuery] List<Guid> serviceIds)
     {
         var ids = (serviceIds ?? []).Distinct().ToList();
-        var classifications = await _context.Services
+        var accreditations = await _context.Services
             .AsNoTracking()
             .Where(s => ids.Contains(s.Id))
-            .Select(s => new { s.Id, s.Classification })
+            .Select(s => new { s.Id, Accredited = s.Equipment != null && s.Equipment.IsAccredited })
             .ToListAsync();
 
-        if (classifications.Count != ids.Count)
+        if (accreditations.Count != ids.Count)
         {
             return BadRequest(new { message = "Um ou mais serviços não foram encontrados." });
         }
 
-        try
-        {
-            return Ok(Services.NatelMapper.ToDto(NatelSeal.Resolve(classifications.Select(c => c.Classification))));
-        }
-        catch (ArgumentException ex)
-        {
-            return BadRequest(new { message = ex.Message });
-        }
+        var classifications = accreditations
+            .Select(a => a.Accredited ? ServiceClassification.Acreditado : (ServiceClassification?)null);
+        return Ok(Services.NatelMapper.ToDto(NatelSeal.Resolve(classifications)));
     }
 
     [HttpGet("{id}")]
@@ -74,8 +82,7 @@ public class ServicesController : ControllerBase
     [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<ServiceDto>> GetById([FromRoute] Guid id)
     {
-        var service = await _context.Services
-            .Include(s => s.RoleHours)
+        var service = await WithDetails(_context.Services)
             .AsNoTracking()
             .FirstOrDefaultAsync(s => s.Id == id);
 
@@ -91,15 +98,18 @@ public class ServicesController : ControllerBase
     public async Task<ActionResult<ServiceDto>> Create([FromBody] CreateServiceRequest req)
     {
         var isAdmin = User.IsInRole("Admin");
-        var isComercial = User.IsInRole("Comercial");
         var isEngenheiro = User.IsInRole("Engenheiro");
 
-        if (req.Type == ServiceType.Interno && !isComercial && !isAdmin)
+        // O cadastro de serviço é do Engenheiro (e do Admin). O Comercial só visualiza e precifica.
+        if (!isAdmin && !isEngenheiro)
         {
-            return Forbid();
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                message = "O Comercial apenas visualiza serviços e altera a seção de preço."
+            });
         }
 
-        // Externo é cadastrado exclusivamente pelo Engenheiro (análise crítica); Comercial e Admin não criam.
+        // Externo é cadastrado exclusivamente pelo Engenheiro.
         if (req.Type == ServiceType.Externo && !isEngenheiro)
         {
             return StatusCode(StatusCodes.Status403Forbidden, new
@@ -110,29 +120,27 @@ public class ServicesController : ControllerBase
 
         try
         {
-            var equipment = await _context.Equipments.FindAsync(req.EquipmentId);
-            if (equipment == null)
-            {
-                return BadRequest(new { message = "Equipamento não encontrado" });
-            }
+            var (equipment, _) = await _catalog.ResolveForServiceAsync(req.EquipmentId, req.Equipment);
+            var technology = await ResolveServiceTechnologyAsync(equipment, req.TechnologyId, req.TechnologyName);
 
             var exists = await _context.Services.AnyAsync(
-                s => s.EquipmentId == req.EquipmentId && s.Description == req.Description);
+                s => s.EquipmentId == equipment.Id && s.TechnologyId == technology.Id && s.Type == req.Type);
             if (exists)
             {
-                return BadRequest(new { message = "Serviço já existe para este equipamento" });
+                return BadRequest(new { message = "Já existe um serviço deste tipo para esta tecnologia do equipamento." });
             }
 
-            var legacyPrice = isEngenheiro && !isComercial && !isAdmin ? 0m : req.Price;
+            var canManagePricing = isAdmin;
+            var legacyPrice = canManagePricing ? req.Price : 0m;
             var entity = new ServiceModel(
-                req.EquipmentId,
-                req.Description,
+                equipment.Id,
+                technology,
                 legacyPrice,
                 req.DeadlineDays,
-                req.Type);
-            entity.UpdateClassification(req.Classification);
+                req.Type,
+                req.EngineerHours,
+                req.TechnicianHours);
 
-            var canManagePricing = isComercial || isAdmin;
             if (canManagePricing)
             {
                 ApplyPricing(entity, req.FinancialPrice, req.CommercialPrice, req.CommercialWeight, legacyPrice);
@@ -145,7 +153,7 @@ public class ServicesController : ControllerBase
             _context.Services.Add(entity);
             await _context.SaveChangesAsync();
 
-            return CreatedAtAction(nameof(GetById), new { id = entity.Id }, ToDto(entity));
+            return CreatedAtAction(nameof(GetById), new { id = entity.Id }, await LoadDtoAsync(entity.Id));
         }
         catch (ArgumentException ex)
         {
@@ -162,6 +170,7 @@ public class ServicesController : ControllerBase
     {
         var entity = await _context.Services
             .Include(s => s.RoleHours)
+            .Include(s => s.Technology)
             .FirstOrDefaultAsync(s => s.Id == id);
         if (entity == null)
         {
@@ -170,39 +179,58 @@ public class ServicesController : ControllerBase
 
         var isAdmin = User.IsInRole("Admin");
         var isComercial = User.IsInRole("Comercial");
-        var isEngenheiroOnly = User.IsInRole("Engenheiro") && !isComercial && !isAdmin;
+        var isEngenheiro = User.IsInRole("Engenheiro");
+        var canEditOperational = isAdmin || isEngenheiro;
+        var canManagePricing = isAdmin || isComercial;
 
-        if (isEngenheiroOnly && entity.Type != ServiceType.Externo)
+        if (!canEditOperational && !canManagePricing)
         {
             return Forbid();
         }
 
+        if (canEditOperational && req.Type == ServiceType.Externo && entity.Type != ServiceType.Externo && !isEngenheiro)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new
+            {
+                message = "Apenas o Engenheiro pode transformar um serviço em Externo."
+            });
+        }
+
         try
         {
-            if (req.ClassificationSpecified)
+            if (canEditOperational)
             {
-                entity.UpdateClassification(req.Classification);
+                var (equipment, _) = await _catalog.ResolveForServiceAsync(entity.EquipmentId, req.Equipment);
+                var technology = await ResolveServiceTechnologyAsync(
+                    equipment,
+                    req.TechnologyId ?? entity.TechnologyId,
+                    req.TechnologyName);
+
+                var duplicate = await _context.Services.AnyAsync(s =>
+                    s.Id != entity.Id && s.EquipmentId == equipment.Id && s.TechnologyId == technology.Id && s.Type == req.Type);
+                if (duplicate)
+                {
+                    return BadRequest(new { message = "Já existe um serviço deste tipo para esta tecnologia do equipamento." });
+                }
+
+                if (equipment.Id != entity.EquipmentId)
+                {
+                    entity.UpdateEquipment(equipment.Id);
+                }
+
+                entity.UpdateOperationalDetails(technology, req.DeadlineDays, req.EngineerHours, req.TechnicianHours);
+                entity.UpdateType(req.Type);
             }
 
-            if (isEngenheiroOnly)
+            if (canManagePricing)
             {
-                entity.UpdateOperationalDetails(req.Description, req.DeadlineDays);
-            }
-            else
-            {
-                var deadlineDays = entity.Type == ServiceType.Externo ? entity.DeadlineDays : req.DeadlineDays;
                 var hasPricing = req.Price.HasValue || req.FinancialPrice.HasValue
                     || req.CommercialPrice.HasValue || req.CommercialWeight.HasValue;
                 if (hasPricing)
                 {
                     var legacyPrice = req.Price ?? entity.Price;
-                    entity.UpdateDetails(req.Description, legacyPrice, deadlineDays, req.Type);
+                    entity.UpdateLegacyPrice(legacyPrice);
                     ApplyPricing(entity, req.FinancialPrice, req.CommercialPrice, req.CommercialWeight, legacyPrice);
-                }
-                else
-                {
-                    entity.UpdateOperationalDetails(req.Description, deadlineDays);
-                    entity.UpdateType(req.Type);
                 }
 
                 if (req.RoleHours != null)
@@ -212,7 +240,7 @@ public class ServicesController : ControllerBase
             }
 
             await _context.SaveChangesAsync();
-            return Ok(ToDto(entity));
+            return Ok(await LoadDtoAsync(entity.Id));
         }
         catch (ArgumentException ex)
         {
@@ -221,7 +249,7 @@ public class ServicesController : ControllerBase
     }
 
     [HttpDelete("{id}")]
-    [Authorize]
+    [Authorize(Roles = CatalogRoles.Editors)]
     [ProducesResponseType(statusCode: 204)]
     [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
@@ -246,6 +274,32 @@ public class ServicesController : ControllerBase
         return NoContent();
     }
 
+    /// <summary>A tecnologia do serviço precisa ser uma das tecnologias do equipamento.</summary>
+    private async Task<TechnologyModel> ResolveServiceTechnologyAsync(EquipmentModel equipment, Guid? technologyId, string? technologyName)
+    {
+        if ((technologyId is null || technologyId == Guid.Empty) && string.IsNullOrWhiteSpace(technologyName))
+        {
+            // Equipamento com uma tecnologia só: ela é a do serviço.
+            if (equipment.Technologies.Count == 1 && equipment.Technologies.First().TechnologyId is { } onlyId)
+            {
+                technologyId = onlyId;
+            }
+            else
+            {
+                throw new ArgumentException("Selecione a tecnologia do serviço.");
+            }
+        }
+
+        var technology = await _catalog.ResolveTechnologyAsync(technologyId, technologyName);
+        if (!equipment.Technologies.Any(t => t.TechnologyId == technology.Id))
+        {
+            throw new ArgumentException(
+                $"A tecnologia {technology.Name} não está cadastrada no equipamento {equipment.Name}. Adicione-a às tecnologias do equipamento.");
+        }
+
+        return technology;
+    }
+
     private static void ApplyPricing(
         ServiceModel entity,
         decimal? financialPrice,
@@ -259,13 +313,29 @@ public class ServicesController : ControllerBase
             commercialWeight ?? 100m);
     }
 
+    private async Task<ServiceDto> LoadDtoAsync(Guid id)
+    {
+        var service = await WithDetails(_context.Services).AsNoTracking().FirstAsync(s => s.Id == id);
+        return ToDto(service);
+    }
+
     private ServiceDto ToDto(ServiceModel service)
     {
+        var equipment = service.Equipment;
+        var technologyName = service.Technology?.Name
+            ?? equipment?.Technologies.FirstOrDefault(t => t.TechnologyId == service.TechnologyId)?.Name
+            ?? string.Empty;
+
         return new ServiceDto
         {
             Id = service.Id,
             EquipmentId = service.EquipmentId,
-            Description = service.Description,
+            EquipmentName = equipment?.Name ?? string.Empty,
+            EquipmentType = equipment?.Type,
+            IsAccredited = equipment?.IsAccredited ?? false,
+            TechnologyId = service.TechnologyId,
+            TechnologyName = technologyName,
+            Label = ServiceLabel.Describe(service, equipment),
             Price = PriceRedaction.Redact(service.Price, User),
             BasePrice = PriceRedaction.Redact(service.BasePrice, User),
             FinancialPrice = PriceRedaction.Redact(service.FinancialPrice, User),
@@ -274,7 +344,8 @@ public class ServicesController : ControllerBase
             Version = service.Version,
             DeadlineDays = service.DeadlineDays,
             Type = service.Type,
-            Classification = service.Classification,
+            EngineerHours = service.EngineerHours,
+            TechnicianHours = service.TechnicianHours,
             RoleHours = service.RoleHours
                 .OrderBy(item => item.Role)
                 .Select(item => new ServiceRoleHourDto

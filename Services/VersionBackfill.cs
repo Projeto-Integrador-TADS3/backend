@@ -11,9 +11,8 @@ public static class VersionBackfill
 
     public static async Task RunAsync(AppDbContext context, CancellationToken cancellationToken = default)
     {
-        await BackfillAsync(context, context.Equipments.Include(x => x.Technologies), cancellationToken);
-        await BackfillAsync(context, context.Services.Include(x => x.RoleHours), cancellationToken);
-        await BackfillAsync(context, context.CriticalAnalyses, cancellationToken);
+        await BackfillAsync(context, context.Equipments.Include(x => x.Technologies).Include(x => x.Manufacturer), cancellationToken);
+        await BackfillAsync(context, context.Services.Include(x => x.RoleHours).Include(x => x.Technology), cancellationToken);
         await BackfillAsync(context, context.Companies.Include(x => x.Contacts), cancellationToken);
         await BackfillAsync(context, context.Manufacturers, cancellationToken);
     }

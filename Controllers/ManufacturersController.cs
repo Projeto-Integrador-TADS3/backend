@@ -54,8 +54,31 @@ public class ManufacturersController : ControllerBase
         });
     }
 
+    /// <summary>
+    /// Modelos já cadastrados do fabricante, para sugerir enquanto o usuário digita.
+    /// Não há tela de modelos: um modelo novo é criado ao salvar o equipamento.
+    /// </summary>
+    [HttpGet("{id}/models")]
+    [ProducesResponseType(statusCode: 200, type: typeof(IEnumerable<ManufacturerModelEntryDto>))]
+    public async Task<ActionResult<IEnumerable<ManufacturerModelEntryDto>>> GetModels([FromRoute] Guid id, [FromQuery] string? search)
+    {
+        var query = _context.ManufacturerModels.AsNoTracking().Where(m => m.ManufacturerId == id);
+        if (!string.IsNullOrWhiteSpace(search))
+        {
+            var term = search.Trim().ToLower();
+            query = query.Where(m => m.Name.ToLower().Contains(term));
+        }
+
+        var items = await query
+            .OrderBy(m => m.Name)
+            .Take(50)
+            .Select(m => new ManufacturerModelEntryDto { Id = m.Id, ManufacturerId = m.ManufacturerId, Name = m.Name })
+            .ToListAsync();
+        return Ok(items);
+    }
+
     [HttpPost]
-    [Authorize(Roles = "Comercial,Admin")]
+    [Authorize(Roles = Utils.CatalogRoles.Editors)]
     [ProducesResponseType(statusCode: 201, type: typeof(ManufacturerDto))]
     [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<ManufacturerDto>> Create([FromBody] CreateManufacturerRequest req)
@@ -90,7 +113,7 @@ public class ManufacturersController : ControllerBase
     }
 
     [HttpPut("{id}")]
-    [Authorize(Roles = "Comercial,Admin")]
+    [Authorize(Roles = Utils.CatalogRoles.Editors)]
     [ProducesResponseType(statusCode: 200, type: typeof(ManufacturerDto))]
     [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
@@ -127,7 +150,7 @@ public class ManufacturersController : ControllerBase
     }
 
     [HttpDelete("{id}")]
-    [Authorize(Roles = "Comercial,Admin")]
+    [Authorize(Roles = Utils.CatalogRoles.Editors)]
     [ProducesResponseType(statusCode: 204)]
     [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
     [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]

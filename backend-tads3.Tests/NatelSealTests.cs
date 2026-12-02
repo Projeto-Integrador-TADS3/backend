@@ -5,92 +5,80 @@ using Models.Enums;
 using Services;
 using Xunit;
 
+/// <summary>Selo Anatel: vem do campo "acreditado" do equipamento.</summary>
 public class NatelSealTests
 {
-    private static ServiceModel Svc(ServiceClassification? c, string name = "Serviço") =>
-        TestData.Service(TestData.Equipment(), c, name);
-
     [Fact]
-    public void Proposta_com_todos_os_itens_rastreaveis_e_aceita()
+    public void Equipamento_acreditado_da_selo_a_proposta()
     {
         var proposal = TestData.Proposal();
-        proposal.AddItem(TestData.Item(proposal, 0, Svc(ServiceClassification.Rastreavel, "A"), Svc(ServiceClassification.Rastreavel, "B")));
-        proposal.AddItem(TestData.Item(proposal, 1, Svc(ServiceClassification.Rastreavel)));
-
-        Assert.Equal(ServiceClassification.Rastreavel, proposal.NatelClassification);
-        Assert.True(proposal.HasNatelSeal);
-    }
-
-    [Fact]
-    public void Proposta_com_todos_os_itens_acreditados_e_aceita()
-    {
-        var proposal = TestData.Proposal();
-        proposal.AddItem(TestData.Item(proposal, 0, Svc(ServiceClassification.Acreditado)));
-        proposal.AddItem(TestData.Item(proposal, 1, Svc(ServiceClassification.Acreditado)));
+        proposal.AddItem(TestData.Item(proposal, 0, accredited: true));
 
         Assert.Equal(ServiceClassification.Acreditado, proposal.NatelClassification);
         Assert.True(proposal.HasNatelSeal);
     }
 
     [Fact]
-    public void Itens_mistos_em_itens_diferentes_sao_rejeitados_com_mensagem_clara()
+    public void Equipamento_nao_acreditado_nao_da_selo()
     {
         var proposal = TestData.Proposal();
-        proposal.AddItem(TestData.Item(proposal, 0, Svc(ServiceClassification.Rastreavel)));
+        proposal.AddItem(TestData.Item(proposal, 0, accredited: false));
 
-        var ex = Assert.Throws<ArgumentException>(() =>
-            proposal.AddItem(TestData.Item(proposal, 1, Svc(ServiceClassification.Acreditado))));
-
-        Assert.Equal(NatelSeal.MixedClassificationMessage, ex.Message);
-        Assert.Single(proposal.Items);
-        Assert.Equal(ServiceClassification.Rastreavel, proposal.NatelClassification);
-    }
-
-    [Fact]
-    public void Itens_mistos_no_mesmo_equipamento_sao_rejeitados()
-    {
-        var proposal = TestData.Proposal();
-
-        var ex = Assert.Throws<ArgumentException>(() => TestData.Item(
-            proposal, 0, Svc(ServiceClassification.Rastreavel, "A"), Svc(ServiceClassification.Acreditado, "B")));
-
-        Assert.Contains("Rastreáveis e Acreditados", ex.Message);
-    }
-
-    [Fact]
-    public void Servicos_sem_classificacao_nao_dao_selo_nem_bloqueiam()
-    {
-        var proposal = TestData.Proposal();
-        proposal.AddItem(TestData.Item(proposal, 0, Svc(null)));
         Assert.Null(proposal.NatelClassification);
         Assert.False(proposal.HasNatelSeal);
-
-        proposal.AddItem(TestData.Item(proposal, 1, Svc(ServiceClassification.Acreditado)));
-        Assert.Equal(ServiceClassification.Acreditado, proposal.NatelClassification);
     }
 
     [Fact]
-    public void Classificacao_do_servico_e_copiada_para_o_item_da_proposta()
+    public void Acreditado_e_nao_acreditado_podem_ficar_na_mesma_proposta()
     {
         var proposal = TestData.Proposal();
-        var item = TestData.Item(proposal, 0, Svc(ServiceClassification.Rastreavel));
+        proposal.AddItem(TestData.Item(proposal, 0, accredited: false));
+        proposal.AddItem(TestData.Item(proposal, 1, accredited: true));
 
-        Assert.All(item.Services, s => Assert.Equal(ServiceClassification.Rastreavel, s.Classification));
+        Assert.Equal(2, proposal.Items.Count);
+        Assert.Equal(ServiceClassification.Acreditado, proposal.NatelClassification);
+        Assert.Null(proposal.Items.First(i => i.Order == 0).Services.First().Classification);
     }
 
-    [Theory]
-    [InlineData(ServiceClassification.Rastreavel, "Rastreável", "Selo NATEL — Serviço Rastreável")]
-    [InlineData(ServiceClassification.Acreditado, "Acreditado", "Selo NATEL — Serviço Acreditado")]
-    public void Modelo_e_preenchido_conforme_a_classificacao(ServiceClassification classification, string label, string title)
+    [Fact]
+    public void Servicos_de_equipamento_acreditado_sao_marcados_como_acreditados()
     {
-        var dto = NatelMapper.ToDto(classification);
+        var proposal = TestData.Proposal();
+        var item = TestData.Item(proposal, 0, accredited: true, services: 2);
+
+        Assert.All(item.Services, s => Assert.Equal(ServiceClassification.Acreditado, s.Classification));
+    }
+
+    [Fact]
+    public void Selo_anatel_entra_automaticamente_nos_entregaveis()
+    {
+        var proposal = TestData.Proposal();
+        proposal.AddItem(TestData.Item(proposal, 0, accredited: true));
+        proposal.ApplyDetails(Details([DeliverableType.CertificadoEnsaio]));
+
+        Assert.Contains(DeliverableType.SeloAnatel, proposal.Deliverables);
+        Assert.Contains(DeliverableType.CertificadoEnsaio, proposal.Deliverables);
+    }
+
+    [Fact]
+    public void Selo_anatel_sai_dos_entregaveis_sem_equipamento_acreditado()
+    {
+        var proposal = TestData.Proposal();
+        proposal.AddItem(TestData.Item(proposal, 0, accredited: false));
+        proposal.ApplyDetails(Details([DeliverableType.SeloAnatel, DeliverableType.CertificadoCalibracao]));
+
+        Assert.DoesNotContain(DeliverableType.SeloAnatel, proposal.Deliverables);
+        Assert.Contains(DeliverableType.CertificadoCalibracao, proposal.Deliverables);
+    }
+
+    [Fact]
+    public void Modelo_do_selo_anatel_e_preenchido()
+    {
+        var dto = NatelMapper.ToDto(ServiceClassification.Acreditado);
 
         Assert.True(dto.HasSeal);
-        Assert.Equal(classification, dto.Classification);
-        Assert.Equal(label, dto.Label);
-        Assert.NotNull(dto.Template);
-        Assert.Equal(title, dto.Template!.Title);
-        Assert.Contains(label.ToLowerInvariant()[..5], dto.Template.Statement.ToLowerInvariant());
+        Assert.Equal("Acreditado", dto.Label);
+        Assert.Equal("Selo Anatel — Equipamento Acreditado", dto.Template!.Title);
     }
 
     [Fact]
@@ -108,7 +96,7 @@ public class NatelSealTests
     public void Mapper_da_proposta_expoe_o_selo()
     {
         var proposal = TestData.Proposal();
-        proposal.AddItem(TestData.Item(proposal, 0, Svc(ServiceClassification.Acreditado)));
+        proposal.AddItem(TestData.Item(proposal, 0, accredited: true));
 
         var dto = ProposalMapper.ToDto(proposal, TestData.User("Engenheiro"));
 
@@ -116,4 +104,19 @@ public class NatelSealTests
         Assert.Equal(ServiceClassification.Acreditado, dto.Natel.Classification);
         Assert.Equal(ServiceClassification.Acreditado, dto.Items[0].Services[0].Classification);
     }
+
+    [Fact]
+    public void Servico_e_identificado_por_tipo_tecnologia_e_equipamento()
+    {
+        var proposal = TestData.Proposal();
+        var item = TestData.Item(proposal, 0);
+
+        Assert.Equal("Ensaio de Tecnologia — Equipamento", item.Services.First().Description);
+        Assert.Equal(2m, item.EngineerHours);
+        Assert.Equal(3m, item.TechnicianHours);
+    }
+
+    private static ProposalDetails Details(IReadOnlyCollection<DeliverableType> deliverables) => new(
+        null, string.Empty, null, ProposalLanguage.Portugues, ProposalLanguage.Portugues, null,
+        deliverables, DiscountType.Percentual, 0m, PaymentMethod.AVista, null, null, string.Empty);
 }

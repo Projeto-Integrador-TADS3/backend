@@ -315,7 +315,6 @@ public class ProposalService
 
         var equipments = await _context.Equipments
             .Include(e => e.Manufacturer)
-            .Include(e => e.CriticalAnalysis)
             .Include(e => e.Technologies)
             .AsSplitQuery()
             .AsNoTracking()
@@ -336,6 +335,7 @@ public class ProposalService
 
         var services = await _context.Services
             .Include(s => s.RoleHours)
+            .Include(s => s.Technology)
             .AsNoTracking()
             .Where(s => serviceIds.Contains(s.Id))
             .ToDictionaryAsync(s => s.Id);
@@ -348,7 +348,7 @@ public class ProposalService
         // Serviço Externo nasce sem preço (cadastrado pelo Engenheiro) até o Comercial precificar.
         var unpriced = services.Values
             .Where(s => s.Type == ServiceType.Externo && s.Price <= 0m)
-            .Select(s => s.Description)
+            .Select(s => ServiceLabel.Describe(s, equipments.GetValueOrDefault(s.EquipmentId)))
             .ToList();
         if (unpriced.Count > 0)
         {

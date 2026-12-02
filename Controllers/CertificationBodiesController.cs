@@ -45,7 +45,7 @@ public class CertificationBodiesController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = "Comercial,Admin")]
+    [Authorize(Roles = Utils.CatalogRoles.Editors)]
     [ProducesResponseType(statusCode: 201, type: typeof(CertificationBodyDto))]
     [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<CertificationBodyDto>> Create([FromBody] SaveCertificationBodyRequest req)
@@ -58,7 +58,7 @@ public class CertificationBodiesController : ControllerBase
     }
 
     [HttpPut("{id}")]
-    [Authorize(Roles = "Comercial,Admin")]
+    [Authorize(Roles = Utils.CatalogRoles.Editors)]
     [ProducesResponseType(statusCode: 200, type: typeof(CertificationBodyDto))]
     [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
@@ -73,7 +73,7 @@ public class CertificationBodiesController : ControllerBase
     }
 
     [HttpDelete("{id}")]
-    [Authorize(Roles = "Comercial,Admin")]
+    [Authorize(Roles = Utils.CatalogRoles.Editors)]
     [ProducesResponseType(statusCode: 204)]
     [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]

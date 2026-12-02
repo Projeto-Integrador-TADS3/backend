@@ -43,12 +43,12 @@ call("POST", "/api/auth/register", {"name": "Comercial Dois", "email": "comercia
                                     "confirmPassword": "Password123!", "role": "Comercial"}, token=ADM, expect=201)
 COM, COM2, ENG = login("comercial@t.com"), login("comercial2@t.com"), login("engenheiro@t.com")
 
-_, man = call("POST", "/api/manufacturers", {"name": "Fab"}, token=COM, expect=201)
-_, ca = call("POST", "/api/criticalanalyses", {"title": "CA", "content": "c", "engineerHours": 8, "technicianHours": 4}, token=COM, expect=201)
-_, eq = call("POST", "/api/equipment", {"name": "Eq", "manufacturerId": man["id"], "model": "M", "requirement": "R", "criticalAnalysisId": ca["id"],
-                                        "isActive": True, "technologies": [{"name": "Wi-Fi"}]}, token=COM, expect=201)
-_, sv = call("POST", "/api/services", {"equipmentId": eq["id"], "description": "S", "price": 100, "deadlineDays": 5, "type": 1,
-                                       "roleHours": [{"role": "Engenheiro", "hours": 2, "hourlyRate": 30}]}, token=COM, expect=201)
+_, man = call("POST", "/api/manufacturers", {"name": "Fab"}, token=ADM, expect=201)
+_, eq = call("POST", "/api/equipment", {"name": "Eq", "manufacturerId": man["id"], "model": "M", "type": 1, "isAccredited": False,
+                                        "isActive": True, "technologies": [{"name": "Wi-Fi", "scope": "<p>2,4 GHz</p>"}]}, token=ADM, expect=201)
+_, sv = call("POST", "/api/services", {"equipmentId": eq["id"], "technologyId": eq["technologies"][0]["technologyId"], "price": 100,
+                                       "deadlineDays": 5, "type": 1, "engineerHours": 8, "technicianHours": 4,
+                                       "roleHours": [{"role": "Engenheiro", "hours": 2, "hourlyRate": 30}]}, token=ADM, expect=201)
 _, cl = call("POST", "/api/clients", {"name": "Cliente", "cnpj": "44.444.444/0001-91", "contacts": [{"name": "Ana", "email": "a@x.com", "phone": "1"}]},
              token=COM, expect=201)
 item = {"equipmentId": eq["id"], "technologyId": eq["technologies"][0]["id"], "equipmentQuantity": 1, "sampleQuantity": 0, "serviceIds": [sv["id"]]}

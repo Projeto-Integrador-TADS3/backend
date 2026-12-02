@@ -35,21 +35,19 @@ internal static class TestData
         return controller;
     }
 
-    public static EquipmentModel Equipment()
+    public static readonly TechnologyModel Technology = new("Tecnologia");
+
+    public static EquipmentModel Equipment(bool accredited = false, EquipmentType type = EquipmentType.Ensaio)
     {
-        var analysis = new CriticalAnalysisModel("Análise", "Conteúdo", 2m, 3m);
-        var equipment = new EquipmentModel("Equipamento", Guid.NewGuid(), "Modelo X", "Requisito", "Escopo", analysis.Id);
-        typeof(EquipmentModel).GetProperty(nameof(EquipmentModel.CriticalAnalysis))!.SetValue(equipment, analysis);
-        equipment.Technologies.Add(new EquipmentTechnologyModel(equipment.Id, "Tecnologia", "Descrição"));
+        var manufacturerId = Guid.NewGuid();
+        var model = new ManufacturerModelEntry(manufacturerId, "Modelo X");
+        var equipment = new EquipmentModel("Equipamento", manufacturerId, model, type, accredited);
+        equipment.SyncTechnologies([(Technology, "Escopo")]);
         return equipment;
     }
 
-    public static ServiceModel Service(EquipmentModel equipment, ServiceClassification? classification, string description = "Serviço")
-    {
-        var service = new ServiceModel(equipment.Id, description, 100m, 10, ServiceType.Interno);
-        service.UpdateClassification(classification);
-        return service;
-    }
+    public static ServiceModel Service(EquipmentModel equipment, decimal price = 100m, ServiceType type = ServiceType.Interno) =>
+        new(equipment.Id, Technology, price, 10, type, 2m, 3m);
 
     public static ProposalModel Proposal(Guid? companyId = null, Guid? userId = null) => new(
         companyId ?? Guid.NewGuid(),
@@ -58,17 +56,12 @@ internal static class TestData
         new ProposalClientSnapshot("Cliente", "", "", "", "", "", "", "", "", "", 1, null, "", "", "", ""),
         null);
 
-    public static ProposalItemModel Item(ProposalModel proposal, int order, params ServiceModel[] services)
+    public static ProposalItemModel Item(ProposalModel proposal, int order, bool accredited = false, int services = 1)
     {
-        var equipment = Equipment();
-        var rebound = services
-            .Select(s =>
-            {
-                var copy = new ServiceModel(equipment.Id, s.Description, s.Price, s.DeadlineDays, s.Type);
-                copy.UpdateClassification(s.Classification);
-                return copy;
-            })
+        var equipment = Equipment(accredited);
+        var lines = Enumerable.Range(0, services)
+            .Select(i => Service(equipment, 100m + i, i % 2 == 0 ? ServiceType.Interno : ServiceType.Externo))
             .ToList();
-        return ProposalItemModel.FromCatalog(proposal.Id, order, equipment, equipment.Technologies.First(), 1, 0, rebound);
+        return ProposalItemModel.FromCatalog(proposal.Id, order, equipment, equipment.Technologies.First(), 1, 0, lines);
     }
 }

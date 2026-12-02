@@ -75,6 +75,7 @@ public class EquipmentPhotosController : ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Roles = Utils.CatalogRoles.Editors)]
     [RequestSizeLimit(MaxFileBytes)]
     [RequestFormLimits(MultipartBodyLengthLimit = MaxFileBytes)]
     [ProducesResponseType(typeof(EquipmentPhotoDto), 201)]
@@ -162,6 +163,7 @@ public class EquipmentPhotosController : ControllerBase
     }
 
     [HttpPatch("{photoId:guid}/promote")]
+    [Authorize(Roles = Utils.CatalogRoles.Editors)]
     [ProducesResponseType(typeof(EquipmentPhotoDto), 200)]
     [ProducesResponseType(typeof(ApiErrorDto), 404)]
     public async Task<ActionResult<EquipmentPhotoDto>> Promote(
@@ -196,6 +198,7 @@ public class EquipmentPhotosController : ControllerBase
     }
 
     [HttpPatch("{photoId:guid}/reorder")]
+    [Authorize(Roles = Utils.CatalogRoles.Editors)]
     [ProducesResponseType(typeof(EquipmentPhotoDto), 200)]
     [ProducesResponseType(typeof(ApiErrorDto), 404)]
     public async Task<ActionResult<EquipmentPhotoDto>> Reorder(
@@ -226,6 +229,7 @@ public class EquipmentPhotosController : ControllerBase
     }
 
     [HttpDelete("{photoId:guid}")]
+    [Authorize(Roles = Utils.CatalogRoles.Editors)]
     [ProducesResponseType(204)]
     [ProducesResponseType(typeof(ApiErrorDto), 404)]
     public async Task<IActionResult> Delete(
