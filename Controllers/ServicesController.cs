@@ -203,7 +203,7 @@ public class ServicesController : ControllerBase
                 var (equipment, _) = await _catalog.ResolveForServiceAsync(entity.EquipmentId, req.Equipment);
                 var technology = await ResolveServiceTechnologyAsync(
                     equipment,
-                    req.TechnologyId ?? entity.TechnologyId,
+                    req.TechnologyId ?? (string.IsNullOrWhiteSpace(req.TechnologyName) ? entity.TechnologyId : null),
                     req.TechnologyName);
 
                 var duplicate = await _context.Services.AnyAsync(s =>
