@@ -48,13 +48,7 @@ public class ProposalDocumentSettingsModel : BaseModel, IVersionedEntity
     /// <summary>Hash da imagem do selo Anatel (o selo "original", nome mantido por compatibilidade) em <see cref="DocumentLogoModel"/>; vazio quando não há imagem.</summary>
     public string SealSha256 { get; private set; } = string.Empty;
 
-    /// <summary>Hash da imagem do selo Inmetro em <see cref="DocumentLogoModel"/>; vazio quando não há imagem.</summary>
-    public string InmetroSealSha256 { get; private set; } = string.Empty;
-
-    /// <summary>
-    /// Mostra só a imagem dos selos (Anatel e Inmetro), sem o texto do selo nem o aviso da homologação Anatel.
-    /// Vale para os dois selos (o nome é mantido por compatibilidade) e exige ao menos uma imagem de selo.
-    /// </summary>
+    /// <summary>Mostra só a imagem do selo Anatel, sem o texto do selo nem o aviso da homologação.</summary>
     public bool SealImageOnly { get; private set; }
 
     public ProposalDocumentSettingsModel(ProposalDocumentSettingsData data, string? updatedBy)
@@ -72,10 +66,7 @@ public class ProposalDocumentSettingsModel : BaseModel, IVersionedEntity
 
     public bool HasSeal => SealSha256.Length > 0;
 
-    public bool HasInmetroSeal => InmetroSealSha256.Length > 0;
-
-    /// <summary>Há imagem de algum dos selos: condição para "mostrar só a imagem".</summary>
-    public bool HasAnySealImage => HasSeal || HasInmetroSeal;
+    public bool HasAnySealImage => HasSeal;
 
     public DocumentTexts Texts => ReadTexts(TextsJson);
 
@@ -132,7 +123,7 @@ public class ProposalDocumentSettingsModel : BaseModel, IVersionedEntity
 
         if (data.SealImageOnly && !HasAnySealImage)
         {
-            throw new ArgumentException("Envie a imagem do selo Anatel ou do selo Inmetro antes de mostrar só a imagem.");
+            throw new ArgumentException("Envie a imagem do selo Anatel antes de mostrar só a imagem.");
         }
 
         var texts = new DocumentTexts(
@@ -174,31 +165,16 @@ public class ProposalDocumentSettingsModel : BaseModel, IVersionedEntity
         Touch();
     }
 
-    /// <summary>Sem nenhuma imagem de selo não há "só a imagem": a opção volta a desligada (ela continua se o selo Inmetro tem imagem).</summary>
+    /// <summary>Sem imagem do selo não há "só a imagem": a opção volta a desligada.</summary>
     public void RemoveSeal(string? updatedBy)
     {
         SetSeal(string.Empty, updatedBy);
         SealImageOnly &= HasAnySealImage;
     }
 
-    /// <summary>Aponta o modelo para a imagem do selo Inmetro, já validada e guardada em <see cref="DocumentLogoModel"/>.</summary>
-    public void SetInmetroSeal(string inmetroSealSha256, string? updatedBy)
-    {
-        InmetroSealSha256 = TextRules.Clean(inmetroSealSha256);
-        UpdatedByName = TextRules.Limit(updatedBy, 120, "Autor");
-        Touch();
-    }
-
-    /// <summary>Remove a imagem do selo Inmetro; sem nenhuma imagem de selo, "só a imagem" volta a desligada.</summary>
-    public void RemoveInmetroSeal(string? updatedBy)
-    {
-        SetInmetroSeal(string.Empty, updatedBy);
-        SealImageOnly &= HasAnySealImage;
-    }
-
     public void IncrementVersion() => Version++;
 
-    /// <summary>A logo e os selos entram só pelo hash (mais a opção do selo): guardar a imagem em cada versão incharia o histórico.</summary>
+    /// <summary>A logo e o selo entram só pelo hash (mais a opção do selo): guardar a imagem em cada versão incharia o histórico.</summary>
     public object BuildVersionSnapshot() => new
     {
         Id,
@@ -217,7 +193,6 @@ public class ProposalDocumentSettingsModel : BaseModel, IVersionedEntity
         Signatories,
         LogoSha256,
         SealSha256,
-        InmetroSealSha256,
         SealImageOnly
     };
 

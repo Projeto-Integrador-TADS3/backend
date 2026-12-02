@@ -1,4 +1,4 @@
-"""Documento da proposta (Fase 3): modelo de texto, congelamento, selos Anatel e Inmetro, link público e permissões."""
+"""Documento da proposta (Fase 3): modelo de texto, congelamento, selo Anatel, link público e permissões."""
 import os
 import base64, datetime, hashlib, json, re, subprocess, urllib.request, urllib.error
 
@@ -107,7 +107,7 @@ PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4
 PNG2 = PNG + b"\x00"  # bytes diferentes, assinatura igual (só para trocar o hash)
 
 
-SEAL_ONLY_MSG = "Envie a imagem do selo Anatel ou do selo Inmetro antes de mostrar só a imagem."
+SEAL_ONLY_MSG = "Envie a imagem do selo Anatel antes de mostrar só a imagem."
 
 
 def message(payload):
@@ -171,12 +171,6 @@ call("DELETE", "/api/proposal-document-settings/seal", expect=401)
 check(upload("/api/proposal-document-settings/seal", "s.png", PNG, "image/png", COM)[0] == 403, "comercial não envia o selo")
 check(upload("/api/proposal-document-settings/seal", "s.png", PNG, "image/png", ENG)[0] == 403, "engenheiro não envia o selo")
 check(upload("/api/proposal-document-settings/seal", "s.png", PNG, "image/png", None)[0] == 401, "selo exige login")
-call("DELETE", "/api/proposal-document-settings/inmetro-seal", token=COM, expect=403)
-call("DELETE", "/api/proposal-document-settings/inmetro-seal", token=ENG, expect=403)
-call("DELETE", "/api/proposal-document-settings/inmetro-seal", expect=401)
-check(upload("/api/proposal-document-settings/inmetro-seal", "s.png", PNG, "image/png", COM)[0] == 403, "comercial não envia o selo Inmetro")
-check(upload("/api/proposal-document-settings/inmetro-seal", "s.png", PNG, "image/png", ENG)[0] == 403, "engenheiro não envia o selo Inmetro")
-check(upload("/api/proposal-document-settings/inmetro-seal", "s.png", PNG, "image/png", None)[0] == 401, "selo Inmetro exige login")
 
 _, s0 = call("GET", "/api/proposal-document-settings", token=ADM, expect=200)
 check(s0["isSaved"] is False and s0["isConfigured"] is False and s0["version"] == 0, "sem modelo salvo: devolve padrão, não configurado")
@@ -191,7 +185,6 @@ check("Frete" not in json.dumps(s0, ensure_ascii=False), "padrão não fala de f
 check("cliente" in s0["allowedTokens"] and "validade" in s0["allowedTokens"], "lista de campos permitidos")
 check(s0["signatories"] == [] and s0["logoDataUrl"] == "", "sem responsáveis técnicos nem logo por padrão")
 check(s0["sealDataUrl"] == "" and s0["sealImageOnly"] is False, "sem imagem do selo por padrão, e a opção \"só a imagem\" desligada")
-check(s0["inmetroSealDataUrl"] == "", "sem imagem do selo Inmetro por padrão")
 
 # ---- documento antes de configurar a empresa
 p_early = new_proposal()
@@ -298,8 +291,6 @@ _, nothing = call("DELETE", "/api/proposal-document-settings/logo", token=ADM, e
 check(nothing["isSaved"] is False, "remover logo sem modelo salvo não cria registro")
 _, nothing_seal = call("DELETE", "/api/proposal-document-settings/seal", token=ADM, expect=200)
 check(nothing_seal["isSaved"] is False, "remover selo sem modelo salvo não cria registro")
-_, nothing_inm = call("DELETE", "/api/proposal-document-settings/inmetro-seal", token=ADM, expect=200)
-check(nothing_inm["isSaved"] is False, "remover selo Inmetro sem modelo salvo não cria registro")
 st, first_seal = upload("/api/proposal-document-settings/seal", "s.png", PNG, "image/png", ADM)
 check(st == 200 and first_seal["isSaved"] is True and first_seal["version"] == 1 and first_seal["isConfigured"] is False
       and first_seal["sealDataUrl"].startswith("data:image/png;base64,") and first_seal["logoDataUrl"] == "",
@@ -396,15 +387,6 @@ _, filt = call("GET", "/api/proposals/list?deliverable=4&pageSize=50", token=COM
 check(any(i["id"] == p_seal["id"] for i in filt["items"]), "filtro por entregável Certificado Anatel")
 _, csv_ok = call("GET", "/api/proposals/export", token=COM, expect=200)
 call("POST", "/api/proposals", {"clientId": cli["id"], "items": ITEMS, "deliverables": [9]}, token=COM, expect=400)
-p_inm = new_proposal(deliverables=[5, 1])
-check(p_inm["deliverables"] == [1, 5], "Selo Inmetro (5) é um entregável válido, independente do Anatel")
-_, filt5 = call("GET", "/api/proposals/list?deliverable=5&pageSize=50", token=COM, expect=200)
-check(any(i["id"] == p_inm["id"] for i in filt5["items"]) and all(5 in i["deliverables"] for i in filt5["items"]), "filtro por entregável Selo Inmetro")
-_, filt53 = call("GET", "/api/proposals/list?deliverable=5&deliverable=3&pageSize=50", token=COM, expect=200)
-check(all({3, 5} <= set(i["deliverables"]) for i in filt53["items"]) and not any(i["id"] == p_inm["id"] for i in filt53["items"]), "filtro repetido (5 e 3) exige os dois")
-_, csv5 = call("GET", "/api/proposals/export?deliverable=5", token=COM, expect=200, raw=True)
-check("Selo Inmetro" in csv5.decode("utf-8-sig"), "CSV traduz o entregável Selo Inmetro")
-check(call("GET", f"/api/proposals/{p_inm['id']}/document", token=COM, expect=200)[1]["proposal"]["deliverables"] == [1, 5], "documento traz o Selo Inmetro quando a proposta o inclui")
 _, d_prev = call("GET", f"/api/proposals/{p_seal['id']}/document", token=COM, expect=200)
 check(d_prev["isFrozen"] is False and d_prev["isConfigured"] is True and d_prev["generatedCount"] == 0, "antes de gerar: prévia com textos atuais")
 check(d_prev["template"]["legalName"] == "Laboratório Teste Ltda" and d_prev["template"]["validityDays"] == 45, "prévia usa o modelo atual")
@@ -940,148 +922,6 @@ call("DELETE", f"/api/proposals/{p_s3['id']}/lock", token=COM)
 _, d_rev_s3 = call("GET", f"/api/proposals/{rev_s3['id']}/document", token=COM, expect=200)
 check(d_rev_s3["template"]["sealDataUrl"] == SEAL1_URL and d_rev_s3["template"]["sealImageOnly"] is True, "revisão herda o selo congelado")
 
-# ---- selo Inmetro: segunda imagem do modelo, entregável 5 independente do Anatel (3 e 4)
-INM = PNG + b"\x00\x00\x00\x00"  # hash próprio, diferente da logo e do selo Anatel
-INM_SHA = hashlib.sha256(INM).hexdigest()
-cur = settings_now()
-check(cur["inmetroSealDataUrl"] == "", "modelo sem imagem do selo Inmetro")
-for name, content, ctype in (("s.gif", b"GIF89a" + b"\x00" * 20, "image/gif"),
-                             ("fake.png", b"isto nao e uma imagem" * 5, "image/png"),
-                             ("svg.png", b"<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>", "image/png"),
-                             ("big.png", PNG + b"\x00" * (300 * 1024), "image/png"),
-                             ("vazio.png", b"", "image/png")):
-    st, err = upload(f"/api/proposal-document-settings/inmetro-seal?version={cur['version']}", name, content, ctype, ADM)
-    check(st == 400 and "selo do inmetro" in message(err).lower() and "logo" not in message(err).lower(), f"selo Inmetro recusado ({name}): {message(err)}")
-st, _ = upload("/api/proposal-document-settings/inmetro-seal?version=1", "i.png", INM, "image/png", ADM)
-check(st == 409, "selo Inmetro com versão velha → 409")
-st, _ = upload("/api/proposal-document-settings/inmetro-seal", "i.png", INM, "image/png", ADM)
-check(st == 409, "selo Inmetro sem informar a versão (modelo já salvo) → 409")
-call("DELETE", "/api/proposal-document-settings/inmetro-seal?version=1", token=ADM, expect=409)
-check(settings_now()["version"] == cur["version"], "uploads do selo Inmetro recusados não criam versão")
-
-# estado de partida: com o selo Anatel e a opção "só a imagem" ligada, sem imagem do Inmetro
-cur = settings_now()
-check(cur["sealDataUrl"] == SEAL1_URL, "partida: selo Anatel com imagem")
-put_settings({**GOOD, "sealImageOnly": True}, expect=200)
-st, inm1 = upload(f"/api/proposal-document-settings/inmetro-seal?version={settings_now()['version']}", "i.png", INM, "image/png", ADM)
-check(st == 200 and inm1["inmetroSealDataUrl"].startswith("data:image/png;base64,") and inm1["sealDataUrl"] == SEAL1_URL
-      and inm1["logoDataUrl"] == "" and inm1["sealImageOnly"] is True, "PNG válido é aceito como selo Inmetro, sem mexer na logo, no selo Anatel nem na opção")
-INM_URL = inm1["inmetroSealDataUrl"]
-check(inm1["version"] == settings_now()["version"], "enviar o selo Inmetro cria uma versão")
-_, vers_inm = call("GET", "/api/proposal-document-settings/versions", token=ADM, expect=200)
-check(vers_inm[0]["snapshot"]["inmetroSealSha256"] == INM_SHA and vers_inm[1]["snapshot"].get("inmetroSealSha256", "") == ""
-      and "data:image" not in json.dumps(vers_inm), "histórico guarda o hash do selo Inmetro, nunca a imagem")
-check(sql_scalar(f"SELECT COUNT(*) FROM DocumentLogos WHERE Sha256 = '{INM_SHA}'") == "1", "a imagem do selo Inmetro fica guardada uma vez")
-
-# "só a imagem" é compartilhada: vale com qualquer uma das imagens
-_, rm_anatel = call("DELETE", f"/api/proposal-document-settings/seal?version={settings_now()['version']}", token=ADM, expect=200)
-check(rm_anatel["sealDataUrl"] == "" and rm_anatel["inmetroSealDataUrl"] == INM_URL and rm_anatel["sealImageOnly"] is True,
-      "remover o selo Anatel com imagem do Inmetro ainda presente mantém \"só a imagem\"")
-_, rm_inm = call("DELETE", f"/api/proposal-document-settings/inmetro-seal?version={settings_now()['version']}", token=ADM, expect=200)
-check(rm_inm["inmetroSealDataUrl"] == "" and rm_inm["sealImageOnly"] is False, "remover a última imagem de selo (Inmetro) desliga \"só a imagem\"")
-st, err = put_settings({**GOOD, "sealImageOnly": True}, expect=None)
-check(st == 400 and message(err) == SEAL_ONLY_MSG, "sem nenhuma imagem de selo, \"só a imagem\" → 400")
-st, _ = upload(f"/api/proposal-document-settings/inmetro-seal?version={settings_now()['version']}", "i.png", INM, "image/png", ADM)
-_, only_inm = put_settings({**GOOD, "sealImageOnly": True}, expect=200)
-check(st == 200 and only_inm["sealImageOnly"] is True and only_inm["sealDataUrl"] == "" and only_inm["inmetroSealDataUrl"] == INM_URL,
-      "só com a imagem do Inmetro, \"só a imagem\" é aceito")
-V_INM_ONLY = settings_now()["version"]
-upload(f"/api/proposal-document-settings/seal?version={settings_now()['version']}", "s.png", SEAL, "image/png", ADM)
-_, rm_inm2 = call("DELETE", f"/api/proposal-document-settings/inmetro-seal?version={settings_now()['version']}", token=ADM, expect=200)
-check(rm_inm2["sealDataUrl"] == SEAL1_URL and rm_inm2["inmetroSealDataUrl"] == "" and rm_inm2["sealImageOnly"] is True,
-      "remover o selo Inmetro com imagem do Anatel presente mantém \"só a imagem\"")
-_, rm_anatel2 = call("DELETE", f"/api/proposal-document-settings/seal?version={settings_now()['version']}", token=ADM, expect=200)
-check(rm_anatel2["sealImageOnly"] is False, "remover a última imagem de selo (Anatel) desliga \"só a imagem\"")
-
-# restaurar mantém as imagens atuais; a opção só volta se algum selo tem imagem
-cur = settings_now()
-_, rest_none = call("POST", "/api/proposal-document-settings/restore", {"version": V_INM_ONLY, "currentVersion": cur["version"]}, token=ADM, expect=200)
-check(rest_none["sealImageOnly"] is False and rest_none["inmetroSealDataUrl"] == "", "restaurar versão com a imagem do Inmetro sem nenhum selo atual: opção desligada, sem erro")
-upload(f"/api/proposal-document-settings/inmetro-seal?version={settings_now()['version']}", "i.png", INM, "image/png", ADM)
-_, rest_inm = call("POST", "/api/proposal-document-settings/restore", {"version": V_INM_ONLY, "currentVersion": settings_now()["version"]}, token=ADM, expect=200)
-check(rest_inm["sealImageOnly"] is True and rest_inm["inmetroSealDataUrl"] == INM_URL and rest_inm["sealDataUrl"] == "",
-      "restaurar com a imagem atual do Inmetro: a opção volta e a imagem é mantida")
-sql(f"UPDATE EntityVersions SET SnapshotJson = JSON_REMOVE(SnapshotJson, '$.inmetroSealSha256') WHERE EntityName = 'ProposalDocumentSettings' AND Version = {V_INM_ONLY}")
-_, rest_oldv = call("POST", "/api/proposal-document-settings/restore", {"version": V_INM_ONLY, "currentVersion": settings_now()["version"]}, token=ADM, expect=200)
-check(rest_oldv["inmetroSealDataUrl"] == INM_URL, "restaurar versão sem o campo do selo Inmetro: imagem atual mantida")
-
-# propostas: cada imagem só vai no documento de quem inclui o seu entregável
-upload(f"/api/proposal-document-settings/seal?version={settings_now()['version']}", "s.png", SEAL, "image/png", ADM)
-put_settings({**GOOD, "sealImageOnly": True}, expect=200)
-p_i3 = new_proposal(deliverables=[1, 3])
-p_i5 = new_proposal(deliverables=[1, 5])
-p_i35 = new_proposal(deliverables=[3, 5])
-p_i4 = new_proposal(deliverables=[1, 4])
-p_i0 = new_proposal(deliverables=[1])
-docs = {k: call("GET", f"/api/proposals/{p['id']}/document", token=COM, expect=200)[1]
-        for k, p in (("3", p_i3), ("5", p_i5), ("35", p_i35), ("4", p_i4), ("0", p_i0))}
-t = {k: d["template"] for k, d in docs.items()}
-check(t["3"]["sealDataUrl"] == SEAL1_URL and t["3"]["inmetroSealDataUrl"] == "", "prévia: só Selo Anatel recebe só a imagem do Anatel")
-check(t["5"]["inmetroSealDataUrl"] == INM_URL and t["5"]["inmetroSealSha256"] == INM_SHA and t["5"]["sealDataUrl"] == "" and t["5"]["sealSha256"] == SEAL1_SHA,
-      "prévia: só Selo Inmetro recebe só a imagem do Inmetro (o hash do Anatel não vira imagem)")
-check(t["35"]["sealDataUrl"] == SEAL1_URL and t["35"]["inmetroSealDataUrl"] == INM_URL, "prévia: com os dois selos, as duas imagens vão")
-check(t["4"]["sealDataUrl"] == "" and t["4"]["inmetroSealDataUrl"] == "" and t["0"]["sealDataUrl"] == "" and t["0"]["inmetroSealDataUrl"] == "",
-      "prévia: só certificado Anatel ou nenhum entregável de selo: nenhuma imagem")
-check(all(t[k]["sealImageOnly"] is True for k in t), "a opção \"só a imagem\" vale para o documento inteiro")
-
-# congelar guarda só os hashes; o cliente recebe cada imagem pelo link, só com o seu entregável
-gen = {k: generate_call(f"/api/proposals/{p['id']}/document/generate", {}, token=COM, expect=200)[1]
-       for k, p in (("3", p_i3), ("5", p_i5), ("35", p_i35), ("4", p_i4), ("0", p_i0))}
-check(gen["35"]["template"]["sealDataUrl"] == SEAL1_URL and gen["35"]["template"]["inmetroSealDataUrl"] == INM_URL, "gerar com os dois selos: documento congelado traz as duas imagens")
-snap35 = sql_scalar(f"SELECT DocumentSnapshotJson FROM Proposals WHERE Id = '{p_i35['id']}'")
-check(f'"inmetroSealSha256":"{INM_SHA}"' in snap35 and f'"sealSha256":"{SEAL1_SHA}"' in snap35 and "data:image" not in snap35,
-      "o congelado guarda os hashes dos dois selos, nunca as imagens")
-pub = {}
-for k, p in (("3", p_i3), ("5", p_i5), ("35", p_i35), ("4", p_i4), ("0", p_i0)):
-    _, lk = call("POST", f"/api/proposals/{p['id']}/share-link", token=COM, expect=200)
-    pub[k] = call("GET", f"/api/public/proposals/{lk['token']}/document", expect=200)[1]
-    if k == "35":
-        TOKEN35 = lk["token"]
-pt = {k: d["template"] for k, d in pub.items()}
-check(pt["3"]["sealDataUrl"] == SEAL1_URL and pt["3"]["inmetroSealDataUrl"] == "", "link do cliente: só Anatel recebe só a imagem do Anatel")
-check(pt["5"]["inmetroSealDataUrl"] == INM_URL and pt["5"]["sealDataUrl"] == "", "link do cliente: só Inmetro recebe só a imagem do Inmetro")
-check(pt["35"]["sealDataUrl"] == SEAL1_URL and pt["35"]["inmetroSealDataUrl"] == INM_URL, "link do cliente: com os dois, as duas imagens")
-check(pt["4"]["sealDataUrl"] == "" and pt["4"]["inmetroSealDataUrl"] == "" and pt["0"]["inmetroSealDataUrl"] == "", "link do cliente: sem selo, nenhuma imagem")
-check(pub["35"]["proposal"]["deliverables"] == [3, 5] and pub["35"]["templateChangedSinceFrozen"] is False, "cliente vê os dois entregáveis e nenhum aviso de modelo alterado")
-
-# trocar a imagem do Inmetro conta como mudança do modelo; o congelado mantém a imagem antiga
-_, d35a = call("GET", f"/api/proposals/{p_i35['id']}/document", token=COM, expect=200)
-check(d35a["templateChangedSinceFrozen"] is False, "modelo igual ao congelado (com o Inmetro): sem aviso")
-p_rf = new_proposal(deliverables=[3, 5])  # gerada, mas sem link enviado: ainda aceita "usar textos atuais"
-generate_call(f"/api/proposals/{p_rf['id']}/document/generate", {}, token=COM, expect=200)
-INM2 = PNG + b"\x00\x00\x00\x00\x00"
-st, inm2 = upload(f"/api/proposal-document-settings/inmetro-seal?version={settings_now()['version']}", "i2.png", INM2, "image/png", ADM)
-check(st == 200 and inm2["inmetroSealDataUrl"] != INM_URL and inm2["sealImageOnly"] is True, "trocar a imagem do selo Inmetro mantém a opção")
-_, d35b = call("GET", f"/api/proposals/{p_i35['id']}/document", token=COM, expect=200)
-check(d35b["templateChangedSinceFrozen"] is True and d35b["template"]["inmetroSealDataUrl"] == INM_URL, "trocar o selo Inmetro conta como mudança do modelo; o congelado mantém a imagem antiga")
-check(call("GET", f"/api/public/proposals/{TOKEN35}/document", expect=200)[1]["template"]["inmetroSealDataUrl"] == INM_URL, "o cliente continua vendo a imagem congelada")
-_, d_rf0 = call("GET", f"/api/proposals/{p_rf['id']}/document", token=COM, expect=200)
-check(d_rf0["templateChangedSinceFrozen"] is True and d_rf0["template"]["inmetroSealDataUrl"] == INM_URL, "proposta gerada antes da troca: o congelado mantém a imagem antiga e avisa a mudança")
-_, d35c = generate_call(f"/api/proposals/{p_rf['id']}/document/generate", {"refresh": True}, token=COM, expect=200)
-check(d35c["template"]["inmetroSealDataUrl"] == inm2["inmetroSealDataUrl"] and d35c["templateChangedSinceFrozen"] is False, "usar textos atuais traz a imagem atual do selo Inmetro")
-
-# documento congelado antes do selo Inmetro existir (sem os campos) continua abrindo, sem imagem
-p_oldi = new_proposal(deliverables=[3, 5])
-generate_call(f"/api/proposals/{p_oldi['id']}/document/generate", {}, token=COM, expect=200)
-sql(f"UPDATE Proposals SET DocumentSnapshotJson = JSON_REMOVE(DocumentSnapshotJson, '$.inmetroSealSha256', '$.inmetroSealDataUrl') WHERE Id = '{p_oldi['id']}'")
-check('"inmetroSealSha256"' not in sql_scalar(f"SELECT DocumentSnapshotJson FROM Proposals WHERE Id = '{p_oldi['id']}'"), "simulação: congelado sem o campo do selo Inmetro")
-_, d_oldi = call("GET", f"/api/proposals/{p_oldi['id']}/document", token=COM, expect=200)
-check(d_oldi["isFrozen"] is True and d_oldi["template"]["legalName"] == "Laboratório Teste Ltda", "congelado antigo (sem o campo do Inmetro) abre normalmente")
-check(d_oldi["template"]["inmetroSealSha256"] == "" and d_oldi["template"]["inmetroSealDataUrl"] == "" and d_oldi["template"]["sealDataUrl"] == SEAL1_URL,
-      "congelado antigo: sem imagem do Inmetro, o selo Anatel segue normal")
-check(d_oldi["templateChangedSinceFrozen"] is True, "modelo com selo Inmetro agora difere do congelado antigo")
-_, l_oldi = call("POST", f"/api/proposals/{p_oldi['id']}/share-link", token=COM, expect=200)
-_, pub_oldi = call("GET", f"/api/public/proposals/{l_oldi['token']}/document", expect=200)
-check(pub_oldi["isFrozen"] is True and pub_oldi["template"]["inmetroSealDataUrl"] == "", "cliente abre o congelado antigo, sem imagem do Inmetro")
-
-# revisão herda o entregável 5 e o congelado com os dois selos
-call("POST", f"/api/proposals/{p_i35['id']}/lock", {}, token=COM, expect=200)
-_, rev_i35 = call("POST", f"/api/proposals/{p_i35['id']}/revisions", {"items": ITEMS, "revisionReason": "ajuste"}, token=COM, expect=201)
-call("DELETE", f"/api/proposals/{p_i35['id']}/lock", token=COM)
-check(rev_i35["deliverables"] == [3, 5], "revisão herda o Selo Inmetro (5)")
-_, d_rev_i35 = call("GET", f"/api/proposals/{rev_i35['id']}/document", token=COM, expect=200)
-check(d_rev_i35["template"]["sealDataUrl"] == SEAL1_URL and d_rev_i35["template"]["inmetroSealDataUrl"] == INM_URL
-      and d_rev_i35["proposal"]["deliverables"] == [3, 5], "revisão herda os dois selos congelados")
 
 print()
 if fails:

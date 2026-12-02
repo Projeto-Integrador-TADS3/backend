@@ -48,7 +48,7 @@ public abstract class DocumentCompanyDto
     public int ValidityDays { get; set; }
 }
 
-/// <summary>Empresa emissora, logo, selos Anatel e Inmetro, textos-base e responsáveis técnicos. Editado pelo Admin.</summary>
+/// <summary>Empresa emissora, logo, selo Anatel, textos-base e responsáveis técnicos. Editado pelo Admin.</summary>
 public class ProposalDocumentSettingsDto : DocumentCompanyDto
 {
     public DocumentTextsDto Texts { get; set; } = new();
@@ -57,9 +57,7 @@ public class ProposalDocumentSettingsDto : DocumentCompanyDto
     public string LogoDataUrl { get; set; } = string.Empty;
     /// <summary>Imagem do selo Anatel em data URL (PNG ou JPG), ou vazio.</summary>
     public string SealDataUrl { get; set; } = string.Empty;
-    /// <summary>Imagem do selo Inmetro em data URL (PNG ou JPG), ou vazio.</summary>
-    public string InmetroSealDataUrl { get; set; } = string.Empty;
-    /// <summary>Mostra só a imagem dos selos (sem o texto do selo nem o aviso da homologação Anatel). Vale para o selo Anatel e o Inmetro; só vale com ao menos uma imagem de selo.</summary>
+    /// <summary>Mostra só a imagem do selo (sem o texto do selo nem o aviso da homologação Anatel).</summary>
     public bool SealImageOnly { get; set; }
     public bool IsConfigured { get; set; }
     /// <summary>False enquanto o Admin nunca salvou: os textos são os padrões do sistema.</summary>
@@ -78,7 +76,7 @@ public class SaveProposalDocumentSettingsRequest : DocumentCompanyDto
 {
     public DocumentTextsDto? Texts { get; set; }
     public List<DocumentSignatoryDto>? Signatories { get; set; }
-    /// <summary>Mostra só a imagem dos selos (vale para os dois). Sem nenhuma imagem de selo enviada, a API recusa (400).</summary>
+    /// <summary>Mostra só a imagem do selo. Sem imagem enviada, a API recusa (400).</summary>
     public bool SealImageOnly { get; set; }
     /// <summary>Versão que a tela carregou. Diferente da atual: outra pessoa salvou antes (409).</summary>
     public int? Version { get; set; }
@@ -109,11 +107,7 @@ public class ProposalDocumentTemplateDto : DocumentCompanyDto
     public string SealSha256 { get; set; } = string.Empty;
     /// <summary>Imagem do selo em data URL, preenchida na resposta a partir do hash, só quando a proposta inclui o Selo Anatel. Não é gravada no documento congelado.</summary>
     public string SealDataUrl { get; set; } = string.Empty;
-    /// <summary>Hash da imagem do selo Inmetro (o que fica congelado na proposta). Congelados antigos não têm este campo: vazio.</summary>
-    public string InmetroSealSha256 { get; set; } = string.Empty;
-    /// <summary>Imagem do selo Inmetro em data URL, preenchida na resposta a partir do hash, só quando a proposta inclui o Selo Inmetro. Não é gravada no documento congelado.</summary>
-    public string InmetroSealDataUrl { get; set; } = string.Empty;
-    /// <summary>Mostra só a imagem dos selos, sem o texto do selo nem o aviso da homologação Anatel (vale para os dois selos).</summary>
+    /// <summary>Mostra só a imagem do selo, sem o texto do selo nem o aviso da homologação Anatel.</summary>
     public bool SealImageOnly { get; set; }
     public DocumentTextSetDto Texts { get; set; } = new();
     public List<DocumentSignatoryDto> Signatories { get; set; } = new();

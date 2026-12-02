@@ -6,12 +6,11 @@ using System.Security.Cryptography;
 public enum DocumentImageKind
 {
     Logo,
-    Seal,
-    InmetroSeal
+    Seal
 }
 
 /// <summary>
-/// Imagem do modelo (logo da empresa, selo Anatel ou selo Inmetro) guardada uma única vez por conteúdo (o hash é a chave).
+/// Imagem do modelo (logo da empresa ou selo Anatel) guardada uma única vez por conteúdo (o hash é a chave).
 /// O modelo e os documentos congelados das propostas só guardam o hash, então trocar de imagem ou congelar mil
 /// propostas não repete os bytes. Logo e selos usam a mesma tabela e as mesmas regras (PNG ou JPG, até 256 KB).
 /// </summary>
@@ -42,7 +41,6 @@ public class DocumentLogoModel
         var (ofImage, image) = kind switch
         {
             DocumentImageKind.Seal => ("do selo", "O selo"),
-            DocumentImageKind.InmetroSeal => ("do selo do Inmetro", "O selo do Inmetro"),
             _ => ("da logo", "A logo")
         };
 

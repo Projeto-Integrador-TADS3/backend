@@ -57,7 +57,7 @@ public class ProposalDocumentService
     {
         var settings = await _settings.FindAsync();
         var frozen = TryReadFrozen(proposal);
-        var current = ProposalDocumentMapper.ToTemplate(settings, proposal.Language, string.Empty, string.Empty, string.Empty);
+        var current = ProposalDocumentMapper.ToTemplate(settings, proposal.Language, string.Empty, string.Empty);
 
         var generated = proposal.Events
             .Where(e => e.Type == ProposalEventType.DocumentGenerated)
@@ -76,12 +76,6 @@ public class ProposalDocumentService
         if (template.SealSha256.Length > 0 && proposal.Deliverables.Contains(DeliverableType.SeloAnatel))
         {
             template.SealDataUrl = await _settings.LogoDataUrlAsync(template.SealSha256);
-        }
-
-        // Idem para o selo Inmetro: só com o entregável 5 na proposta.
-        if (template.InmetroSealSha256.Length > 0 && proposal.Deliverables.Contains(DeliverableType.SeloInmetro))
-        {
-            template.InmetroSealDataUrl = await _settings.LogoDataUrlAsync(template.InmetroSealSha256);
         }
 
         var validUntil = DateOnly.FromDateTime(BrazilTime.ToLocal(proposal.CreatedAt).Date).AddDays(template.ValidityDays);
@@ -249,7 +243,7 @@ public class ProposalDocumentService
     {
         var settings = await _settings.FindAsync();
         var frozen = previous != null && previous.Language == language ? TryReadFrozen(previous) : null;
-        var template = frozen ?? ProposalDocumentMapper.ToTemplate(settings, language, string.Empty, string.Empty, string.Empty);
+        var template = frozen ?? ProposalDocumentMapper.ToTemplate(settings, language, string.Empty, string.Empty);
 
         var next = BuildOverride(req, template, userName);
 
@@ -356,7 +350,7 @@ public class ProposalDocumentService
         }
 
         // Congela só o hash da logo e dos selos: a imagem fica uma vez em DocumentLogos, não em cada proposta.
-        var template = ProposalDocumentMapper.ToTemplate(settings, proposal.Language, string.Empty, string.Empty, string.Empty);
+        var template = ProposalDocumentMapper.ToTemplate(settings, proposal.Language, string.Empty, string.Empty);
         proposal.FreezeDocument(JsonSerializer.Serialize(template, Json));
         return true;
     }
@@ -382,14 +376,11 @@ public class ProposalDocumentService
     {
         var logo = template.LogoDataUrl;
         var seal = template.SealDataUrl;
-        var inmetroSeal = template.InmetroSealDataUrl;
         template.LogoDataUrl = string.Empty;
         template.SealDataUrl = string.Empty;
-        template.InmetroSealDataUrl = string.Empty;
         var json = JsonSerializer.Serialize(template, Json);
         template.LogoDataUrl = logo;
         template.SealDataUrl = seal;
-        template.InmetroSealDataUrl = inmetroSeal;
         return json;
     }
 

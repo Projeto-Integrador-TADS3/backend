@@ -10,7 +10,7 @@ using Models;
 using Utils;
 
 /// <summary>
-/// Modelo da proposta (Admin): dados da empresa, logo, selos Anatel e Inmetro, textos, cláusulas e responsáveis técnicos.
+/// Modelo da proposta (Admin): dados da empresa, logo, selo Anatel, textos, cláusulas e responsáveis técnicos.
 /// Cada gravação cria uma versão no histórico; a versão que a tela carregou protege contra edição simultânea.
 /// </summary>
 public class ProposalDocumentSettingsService
@@ -29,7 +29,7 @@ public class ProposalDocumentSettingsService
     public Task<ProposalDocumentSettingsModel?> FindAsync() =>
         _context.ProposalDocumentSettings.AsNoTracking().FirstOrDefaultAsync();
 
-    /// <summary>Imagem (logo ou selos) em data URL, ou vazio quando o hash é vazio ou desconhecido.</summary>
+    /// <summary>Imagem (logo ou selo) em data URL, ou vazio quando o hash é vazio ou desconhecido.</summary>
     public async Task<string> LogoDataUrlAsync(string? sha256)
     {
         if (string.IsNullOrEmpty(sha256))
@@ -73,10 +73,6 @@ public class ProposalDocumentSettingsService
     public Task<ProposalDocumentSettingsDto> SaveSealAsync(byte[] data, int? expectedVersion, ClaimsPrincipal user) =>
         SaveImageAsync(data, DocumentImageKind.Seal, expectedVersion, user);
 
-    /// <summary>Imagem do selo Inmetro: mesma tabela, mesmas regras e mesma checagem de versão do selo Anatel.</summary>
-    public Task<ProposalDocumentSettingsDto> SaveInmetroSealAsync(byte[] data, int? expectedVersion, ClaimsPrincipal user) =>
-        SaveImageAsync(data, DocumentImageKind.InmetroSeal, expectedVersion, user);
-
     private async Task<ProposalDocumentSettingsDto> SaveImageAsync(byte[] data, DocumentImageKind kind, int? expectedVersion, ClaimsPrincipal user)
     {
         var image = DocumentLogoModel.FromBytes(data, kind);
@@ -97,9 +93,6 @@ public class ProposalDocumentSettingsService
             case DocumentImageKind.Seal:
                 entity.SetSeal(image.Sha256, user.GetUserName());
                 break;
-            case DocumentImageKind.InmetroSeal:
-                entity.SetInmetroSeal(image.Sha256, user.GetUserName());
-                break;
             default:
                 entity.SetLogo(image.Sha256, user.GetUserName());
                 break;
@@ -116,17 +109,13 @@ public class ProposalDocumentSettingsService
     public Task<ProposalDocumentSettingsDto> RemoveSealAsync(int? expectedVersion, ClaimsPrincipal user) =>
         RemoveImageAsync(DocumentImageKind.Seal, expectedVersion, user);
 
-    /// <summary>Remove a imagem do selo Inmetro; sem nenhuma imagem de selo, desliga "mostrar só a imagem".</summary>
-    public Task<ProposalDocumentSettingsDto> RemoveInmetroSealAsync(int? expectedVersion, ClaimsPrincipal user) =>
-        RemoveImageAsync(DocumentImageKind.InmetroSeal, expectedVersion, user);
-
     private async Task<ProposalDocumentSettingsDto> RemoveImageAsync(DocumentImageKind kind, int? expectedVersion, ClaimsPrincipal user)
     {
         var entity = await _context.ProposalDocumentSettings.FirstOrDefaultAsync();
         if (entity == null)
         {
             // Modelo ainda não salvo: não há imagem para remover e não vale criar o registro só por isso.
-            return ProposalDocumentMapper.ToSettingsDto(null, string.Empty, string.Empty, string.Empty);
+            return ProposalDocumentMapper.ToSettingsDto(null, string.Empty, string.Empty);
         }
 
         EnsureCurrentVersion(entity, expectedVersion);
@@ -134,9 +123,6 @@ public class ProposalDocumentSettingsService
         {
             case DocumentImageKind.Seal:
                 entity.RemoveSeal(user.GetUserName());
-                break;
-            case DocumentImageKind.InmetroSeal:
-                entity.RemoveInmetroSeal(user.GetUserName());
                 break;
             default:
                 entity.RemoveLogo(user.GetUserName());
@@ -170,7 +156,7 @@ public class ProposalDocumentSettingsService
         }).ToList();
     }
 
-    /// <summary>Restaurar não apaga nada: o conteúdo da versão antiga vira uma versão nova. A logo e as imagens dos selos não fazem parte do histórico e são mantidas (a opção "só a imagem" volta junto, se ainda há imagem de algum selo).</summary>
+    /// <summary>Restaurar não apaga nada: o conteúdo da versão antiga vira uma versão nova. A logo e a imagem do selo não fazem parte do histórico e são mantidas (a opção "só a imagem" volta junto, se ainda há imagem).</summary>
     public async Task<ProposalDocumentSettingsDto> RestoreAsync(RestoreProposalDocumentSettingsRequest req, ClaimsPrincipal user)
     {
         var entity = await _context.ProposalDocumentSettings.FirstOrDefaultAsync()
@@ -214,8 +200,7 @@ public class ProposalDocumentSettingsService
         ProposalDocumentMapper.ToSettingsDto(
             entity,
             await LogoDataUrlAsync(entity?.LogoSha256),
-            await LogoDataUrlAsync(entity?.SealSha256),
-            await LogoDataUrlAsync(entity?.InmetroSealSha256));
+            await LogoDataUrlAsync(entity?.SealSha256));
 
     /// <summary>Modelo salvo, ou um novo (com os padrões) na primeira gravação. <c>Created</c> dispensa a checagem de versão.</summary>
     private async Task<(ProposalDocumentSettingsModel Entity, bool Created)> GetOrCreateAsync(ClaimsPrincipal user)

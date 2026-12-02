@@ -600,13 +600,6 @@ namespace backend_tads3.Data.Migrations
                         .HasMaxLength(180)
                         .HasColumnType("varchar(180)");
 
-                    b.Property<string>("InmetroSealSha256")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasMaxLength(64)
-                        .HasColumnType("varchar(64)")
-                        .HasDefaultValue("");
-
                     b.Property<string>("LegalName")
                         .IsRequired()
                         .HasMaxLength(160)

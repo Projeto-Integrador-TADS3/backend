@@ -97,7 +97,6 @@ check(not bad, "valores, desconto, pagamento, laboratório, solicitação e entr
 check(any(p["discountType"] == 1 and p["discountValue"] > 0 for p in props.values())
       and any(p["discountType"] == 2 and p["discountValue"] > 0 for p in props.values()), "há desconto em percentual e em valor")
 check(any(set(p["deliverables"]) >= {3, 4} for p in props.values()), "há proposta com Selo e Certificado Anatel")
-check(any(5 in p["deliverables"] for p in props.values()), "há proposta com Selo Inmetro")
 check(any(p["language"] == 2 for p in props.values()) and any(p["resultLanguage"] != p["language"] for p in props.values()),
       "há proposta em inglês e uma com resultado em outro idioma")
 with_body = [p for p in props.values() if p.get("certificationBody")]

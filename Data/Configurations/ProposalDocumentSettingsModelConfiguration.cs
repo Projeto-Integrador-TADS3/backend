@@ -32,12 +32,10 @@ public class ProposalDocumentSettingsModelConfiguration : IEntityTypeConfigurati
         builder.Property(x => x.Version).IsRequired().HasDefaultValue(1).IsConcurrencyToken();
         builder.Property(x => x.LogoSha256).IsRequired().HasMaxLength(64).HasDefaultValue(string.Empty);
         builder.Property(x => x.SealSha256).IsRequired().HasMaxLength(64).HasDefaultValue(string.Empty);
-        builder.Property(x => x.InmetroSealSha256).IsRequired().HasMaxLength(64).HasDefaultValue(string.Empty);
         builder.Property(x => x.SealImageOnly).IsRequired().HasDefaultValue(false);
         builder.Ignore(x => x.IsConfigured);
         builder.Ignore(x => x.HasLogo);
         builder.Ignore(x => x.HasSeal);
-        builder.Ignore(x => x.HasInmetroSeal);
         builder.Ignore(x => x.HasAnySealImage);
     }
 }

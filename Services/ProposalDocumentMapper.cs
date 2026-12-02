@@ -50,7 +50,7 @@ public static class ProposalDocumentMapper
     public static List<DocumentSignatoryDto> ToSignatoryDtos(IEnumerable<DocumentSignatory> signatories) =>
         signatories.Select(s => new DocumentSignatoryDto { Name = s.Name, Title = s.Title, Registration = s.Registration }).ToList();
 
-    public static ProposalDocumentSettingsDto ToSettingsDto(ProposalDocumentSettingsModel? e, string logoDataUrl, string sealDataUrl, string inmetroSealDataUrl) => new()
+    public static ProposalDocumentSettingsDto ToSettingsDto(ProposalDocumentSettingsModel? e, string logoDataUrl, string sealDataUrl) => new()
     {
         LegalName = e?.LegalName ?? string.Empty,
         TradeName = e?.TradeName ?? string.Empty,
@@ -66,7 +66,6 @@ public static class ProposalDocumentMapper
         Signatories = ToSignatoryDtos(e?.Signatories ?? Array.Empty<DocumentSignatory>()),
         LogoDataUrl = logoDataUrl,
         SealDataUrl = sealDataUrl,
-        InmetroSealDataUrl = inmetroSealDataUrl,
         SealImageOnly = e?.SealImageOnly ?? false,
         IsConfigured = e?.IsConfigured ?? false,
         IsSaved = e != null,
@@ -79,7 +78,7 @@ public static class ProposalDocumentMapper
     };
 
     /// <summary>Modelo no idioma da proposta. Sem modelo salvo, vale o padrão do sistema com os dados da empresa em branco.</summary>
-    public static ProposalDocumentTemplateDto ToTemplate(ProposalDocumentSettingsModel? e, ProposalLanguage language, string logoDataUrl, string sealDataUrl, string inmetroSealDataUrl)
+    public static ProposalDocumentTemplateDto ToTemplate(ProposalDocumentSettingsModel? e, ProposalLanguage language, string logoDataUrl, string sealDataUrl)
     {
         var texts = e?.Texts ?? ProposalDocumentDefaults.Texts;
         return new ProposalDocumentTemplateDto
@@ -97,8 +96,6 @@ public static class ProposalDocumentMapper
             LogoDataUrl = logoDataUrl,
             SealSha256 = e?.SealSha256 ?? string.Empty,
             SealDataUrl = sealDataUrl,
-            InmetroSealSha256 = e?.InmetroSealSha256 ?? string.Empty,
-            InmetroSealDataUrl = inmetroSealDataUrl,
             SealImageOnly = e?.SealImageOnly ?? false,
             ValidityDays = e?.ValidityDays ?? ProposalDocumentDefaults.ValidityDays,
             Texts = ToTextSetDto(language == ProposalLanguage.Ingles ? texts.En : texts.Pt),

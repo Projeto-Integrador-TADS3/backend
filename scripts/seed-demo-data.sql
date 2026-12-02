@@ -226,7 +226,7 @@ BEGIN
     DaysAgo INT, DecisionAfterDays INT, Notes TEXT
   );
   -- Condições comerciais de cada proposta (idioma, entregáveis, desconto, pagamento, organismo, revisão).
-  -- Entregáveis: 1 certificado de calibração, 2 certificado de ensaio, 3 selo Anatel, 4 certificado Anatel, 5 selo Inmetro.
+  -- Entregáveis: 1 certificado de calibração, 2 certificado de ensaio, 3 selo Anatel, 4 certificado Anatel.
   CREATE TEMPORARY TABLE SeedTerms (
     Id CHAR(36) PRIMARY KEY, Lang VARCHAR(20), ResLang VARCHAR(20), Deliv VARCHAR(20),
     DiscType VARCHAR(20), DiscValue DECIMAL(18,2), Pay VARCHAR(30), Inst INT, PayNotes VARCHAR(300),
@@ -262,7 +262,7 @@ BEGIN
   ('60000000-0000-0000-0000-000000000003', 'Portugues', 'Portugues', ',2,',     'Valor',      500, 'Parcelado',           3, 'Entrada em 30 dias', NULL, NULL, 5, 0, NULL, '', NULL),
   ('60000000-0000-0000-0000-000000000004', 'Portugues', 'Portugues', ',1,3,4,', 'Percentual',  10, 'Parcelado',           2, '', 'f0000000-0000-0000-0000-000000000001', 'SOL-2026-0142', 4, 0, NULL, '', NULL),
   ('60000000-0000-0000-0000-000000000005', 'Ingles',    'Ingles',    ',1,3,',   'Percentual',   0, 'ConformeCadastro', NULL, '', NULL, NULL, 2,  0, NULL, '', NULL),
-  ('60000000-0000-0000-0000-000000000006', 'Portugues', 'Portugues', ',1,5,',   'Valor',      300, 'AVista',           NULL, '', NULL, NULL, 2,  0, NULL, '', NULL),
+  ('60000000-0000-0000-0000-000000000006', 'Portugues', 'Portugues', ',1,',     'Valor',      300, 'AVista',           NULL, '', NULL, NULL, 2,  0, NULL, '', NULL),
   ('60000000-0000-0000-0000-000000000007', 'Portugues', 'Portugues', ',1,3,',   'Percentual',   0, 'Parcelado',           4, '', NULL, NULL, 1,  0, NULL, '', NULL),
   ('60000000-0000-0000-0000-000000000008', 'Portugues', 'Ingles',    ',2,3,',   'Percentual',   3, 'ConformeCadastro', NULL, '', 'f0000000-0000-0000-0000-000000000002', 'Pedido 8841', 3, 0, NULL, '', NULL),
   ('60000000-0000-0000-0000-000000000009', 'Portugues', 'Portugues', ',1,4,',   'Percentual',  15, 'AVista',           NULL, '', 'f0000000-0000-0000-0000-000000000001', 'SOL-2026-0187', 6, 0, NULL, '', NULL),
