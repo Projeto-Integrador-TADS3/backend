@@ -45,7 +45,7 @@ public class LaboratoriesController : ControllerBase
     }
 
     [HttpPost]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = Utils.CatalogRoles.Editors)]
     [ProducesResponseType(statusCode: 201, type: typeof(LaboratoryDto))]
     [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     public async Task<ActionResult<LaboratoryDto>> Create([FromBody] SaveLaboratoryRequest req)
@@ -58,7 +58,7 @@ public class LaboratoriesController : ControllerBase
     }
 
     [HttpPut("{id}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = Utils.CatalogRoles.Editors)]
     [ProducesResponseType(statusCode: 200, type: typeof(LaboratoryDto))]
     [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]
@@ -73,7 +73,7 @@ public class LaboratoriesController : ControllerBase
     }
 
     [HttpDelete("{id}")]
-    [Authorize(Roles = "Admin")]
+    [Authorize(Roles = Utils.CatalogRoles.Editors)]
     [ProducesResponseType(statusCode: 204)]
     [ProducesResponseType(statusCode: 400, type: typeof(ApiErrorDto))]
     [ProducesResponseType(statusCode: 404, type: typeof(ApiErrorDto))]

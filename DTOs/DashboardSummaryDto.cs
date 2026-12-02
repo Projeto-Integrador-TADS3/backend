@@ -18,9 +18,6 @@ public class DashboardSummaryDto
     public int TotalClients { get; set; }
     public int TotalServices { get; set; }
     public int InternalServices { get; set; }
-    public int ExternalServices { get; set; }
-    public int TotalEquipments { get; set; }
-    public int ActiveEquipments { get; set; }
     public IEnumerable<DashboardStatusItemDto> StatusBreakdown { get; set; } = [];
     public IEnumerable<DashboardMonthItemDto> MonthlyRevenue { get; set; } = [];
     public IEnumerable<DashboardManufacturerItemDto> EquipmentsByManufacturer { get; set; } = [];

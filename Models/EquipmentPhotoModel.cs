@@ -47,6 +47,10 @@ public class EquipmentPhotoModel : BaseModel
         };
     }
 
+    /// <summary>Copia a foto (mesmo arquivo) para outra instância do equipamento.</summary>
+    public EquipmentPhotoModel CopyTo(Guid equipmentId) =>
+        Create(equipmentId, S3Key, ContentType, SizeBytes, IsPrimary, Order);
+
     public void Promote()
     {
         IsPrimary = true;

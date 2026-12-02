@@ -84,6 +84,10 @@ public partial class ProposalModel : BaseModel
     public string ContactPhone { get; private set; } = string.Empty;
     public string ContactRole { get; private set; } = string.Empty;
 
+    /// <summary>Classificação NATEL comum a todos os serviços classificados da proposta. Null = sem selo.</summary>
+    public ServiceClassification? NatelClassification { get; private set; }
+    public bool HasNatelSeal => NatelClassification.HasValue;
+
     public int TotalEquipmentQuantity { get; private set; }
     public int TotalSampleQuantity { get; private set; }
 
@@ -147,6 +151,8 @@ public partial class ProposalModel : BaseModel
                 $"O equipamento {item.EquipmentName} já foi adicionado com a tecnologia {item.TechnologyName}. Ajuste a quantidade do item existente.");
         }
 
+        NatelSeal.Resolve(Items.SelectMany(x => x.Services).Concat(item.Services).Select(s => s.Classification));
+
         Items.Add(item);
         foreach (var service in item.Services)
         {
@@ -164,6 +170,7 @@ public partial class ProposalModel : BaseModel
         MaxDeadlineDays = Items.SelectMany(x => x.Services).Select(s => s.DeadlineDays).DefaultIfEmpty(0).Max();
 
         var lines = Items.SelectMany(x => x.Services).ToList();
+        NatelClassification = NatelSeal.Resolve(lines.Select(s => s.Classification));
         InternalValue = lines.Where(s => s.Type == ServiceType.Interno).Sum(s => s.LineTotal);
         SubcontractedValue = lines.Where(s => s.Type == ServiceType.Externo).Sum(s => s.LineTotal);
         DiscountAmount = DiscountType == DiscountType.Percentual
@@ -203,6 +210,13 @@ public partial class ProposalModel : BaseModel
 
         EnsureCurrentRevision();
         var previous = Status;
+        if (previous != ProposalStatus.Emitida && status != previous)
+        {
+            // Aprovação e reprovação são definitivas: mudar a decisão exigiria refazer prazos, painéis e execução.
+            var decided = previous == ProposalStatus.Aprovada ? "aprovada" : "reprovada";
+            throw new ArgumentException($"Esta proposta já foi {decided} e a decisão não pode ser alterada.");
+        }
+
         Status = status;
         if (status == ProposalStatus.Aprovada)
         {
@@ -246,6 +260,11 @@ public partial class ProposalModel : BaseModel
         }
 
         EnsureCurrentRevision();
+        if ((stage is ProposalStage.EmExecucao or ProposalStage.Concluida) && Status != ProposalStatus.Aprovada)
+        {
+            throw new ArgumentException("Só propostas aprovadas podem entrar em execução ou ser concluídas.");
+        }
+
         var previous = Stage;
         Stage = stage;
         if (previous != stage)

@@ -88,22 +88,33 @@ COM, ENG, ADM = tok["comercial"], tok["engenheiro"], tok["admin"]
 today = datetime.date.today()
 
 # ---- catálogo: 1 serviço interno (100) e 1 externo (50) no mesmo equipamento
-_, man = call("POST", "/api/manufacturers", {"name": "Fab Planilha"}, token=COM, expect=201)
-_, ca = call("POST", "/api/criticalanalyses", {"title": "CA Planilha", "content": "x", "engineerHours": 2, "technicianHours": 1}, token=COM, expect=201)
-_, eq = call("POST", "/api/equipment", {"name": "Alicate Amperímetro", "manufacturerId": man["id"], "model": "AX", "requirement": "R",
-                                        "criticalAnalysisId": ca["id"], "isActive": True, "technologies": [{"name": "Principal"}]},
-             token=COM, expect=201)
-_, s_int = call("POST", "/api/services", {"equipmentId": eq["id"], "description": "Calibração", "price": 100, "deadlineDays": 10, "type": 1}, token=COM, expect=201)
-_, s_ext = call("POST", "/api/services", {"equipmentId": eq["id"], "description": "Ensaio terceiro", "price": 50, "deadlineDays": 30, "type": 2}, token=COM, expect=201)
+# Cadastros técnicos: Engenheiro e Admin. Equipamento acreditado => selo Anatel automático na proposta.
+_, man = call("POST", "/api/manufacturers", {"name": "Fab Planilha"}, token=ADM, expect=201)
+_, eq = call("POST", "/api/equipment", {"name": "Alicate Amperímetro", "manufacturerId": man["id"], "model": "AX", "type": 2,
+                                        "isAccredited": True, "isActive": True, "technologies": [{"name": "Principal", "scope": "<p>Faixa 0-600 A</p>"}]},
+             token=ADM, expect=201)
+TECH = eq["technologies"][0]["technologyId"]
+call("POST", "/api/services", {"equipmentId": eq["id"], "technologyId": TECH, "price": 100, "deadlineDays": 10, "type": 1}, token=COM, expect=403)
+_, s_int = call("POST", "/api/services", {"equipmentId": eq["id"], "technologyId": TECH, "price": 100, "deadlineDays": 10, "type": 1,
+                                          "engineerHours": 2, "technicianHours": 1}, token=ADM, expect=201)
+# Externo: só o Engenheiro cadastra (sem preço); o Comercial precifica antes de usar na proposta.
+_, s_ext = call("POST", "/api/services", {"equipmentId": eq["id"], "technologyId": TECH, "deadlineDays": 30, "type": 2}, token=ENG, expect=201)
+_, cli_tmp = call("POST", "/api/clients", {"name": "Cliente Externo Sem Preço", "cnpj": "11.444.777/0001-61",
+                                           "contacts": [{"name": "Dani", "email": "d@x.com", "phone": "3"}]}, token=COM, expect=201)
+call("POST", "/api/proposals", {"clientId": cli_tmp["id"], "items": [{"equipmentId": eq["id"], "technologyId": eq["technologies"][0]["id"],
+     "equipmentQuantity": 1, "sampleQuantity": 0, "serviceIds": [s_ext["id"]]}]}, token=COM, expect=400)  # Externo sem preço
+_, s_ext = call("PUT", f"/api/services/{s_ext['id']}", {"financialPrice": 50, "commercialPrice": 50,
+                                                         "commercialWeight": 100, "deadlineDays": 1, "type": 1}, token=COM, expect=200)
+check(s_ext["price"] == 50 and s_ext["deadlineDays"] == 30 and s_ext["type"] == 2, "Comercial altera só o preço do serviço")
 ITEMS = [{"equipmentId": eq["id"], "technologyId": eq["technologies"][0]["id"], "equipmentQuantity": 2,
           "sampleQuantity": 1, "serviceIds": [s_int["id"], s_ext["id"]]}]  # total 300: interno 200, externo 100
 
-_, cli = call("POST", "/api/clients", {"name": "Cliente Planilha", "cnpj": "33.333.333/0001-33", "defaultPaymentTerms": "Faturado 28 DDL",
+_, cli = call("POST", "/api/clients", {"name": "Cliente Planilha", "cnpj": "33.333.333/0001-91", "defaultPaymentTerms": "Faturado 28 DDL",
                                        "contacts": [{"name": "Bia", "email": "b@x.com", "phone": "1"}]}, token=COM, expect=201)
 check(cli["defaultPaymentTerms"] == "Faturado 28 DDL", "cliente guarda condição de pagamento padrão")
 _, cli_eng = call("GET", f"/api/clients/{cli['id']}", token=ENG, expect=200)
 check("defaultpaymentterms" not in keys(cli_eng), "engenheiro não vê condição de pagamento do cliente")
-_, cli2 = call("POST", "/api/clients", {"name": "Cliente Sem Condição", "cnpj": "44.444.444/0001-44",
+_, cli2 = call("POST", "/api/clients", {"name": "Cliente Sem Condição", "cnpj": "44.444.444/0001-91",
                                         "contacts": [{"name": "Caio", "email": "c@x.com", "phone": "2"}]}, token=COM, expect=201)
 
 # ---- sem laboratório cadastrado: campo opcional, proposta salva sem laboratório e com padrões
@@ -112,12 +123,13 @@ check(p0["laboratoryId"] is None and p0["laboratoryName"] == "", "sem laboratór
 check(p0["requestedAt"] == today.isoformat(), "data da solicitação padrão = hoje")
 check(p0["responseDays"] == 0, "tempo de resposta 0 quando solicitada hoje")
 check(p0["language"] == 1 and p0["resultLanguage"] == 1, "idiomas padrão = português")
-check(p0["deliverables"] == [] and p0["certificationBody"] is None, "sem entregáveis e sem organismo por padrão")
+check(p0["deliverables"] == [3] and p0["certificationBody"] is None, "equipamento acreditado traz o selo Anatel; sem organismo por padrão")
+check(p0["natel"]["hasSeal"], "proposta com equipamento acreditado tem selo Anatel")
 check(p0["paymentMethod"] == 2 and p0["paymentTermsText"] == "À vista", "cliente sem condição padrão → à vista")
 check(p0["totalPrice"] == 300 and p0["finalPrice"] == 300 and p0["discountAmount"] == 0, "sem desconto, valor final = total")
 check(p0["internalValue"] == 200 and p0["subcontractedValue"] == 100, "valor interno e subcontratado calculados pelo tipo de serviço")
 
-# ---- laboratórios: só Admin escreve; com um ativo, ele é escolhido sozinho
+# ---- laboratórios: Engenheiro e Admin escrevem; com um ativo, ele é escolhido sozinho
 call("POST", "/api/laboratories", {"name": "Lab X"}, token=COM, expect=403)
 _, lab1 = call("POST", "/api/laboratories", {"name": "Telecom"}, token=ADM, expect=201)
 call("POST", "/api/laboratories", {"name": "Telecom"}, token=ADM, expect=400)
@@ -134,8 +146,8 @@ _, labs = call("GET", "/api/laboratories", token=ENG, expect=200)
 check({l["name"] for l in labs} == {"Telecom", "Calibração"}, "listagem padrão traz só laboratórios ativos")
 
 # ---- organismo certificador
-call("POST", "/api/certification-bodies", {"name": "OCD Y", "type": 1}, token=ENG, expect=403)
-_, ocd = call("POST", "/api/certification-bodies", {"name": "OCD Brasil", "type": 1, "email": "Ocd@Brasil.com", "phone": "11 9999"}, token=COM, expect=201)
+call("POST", "/api/certification-bodies", {"name": "OCD Y", "type": 1}, token=COM, expect=403)
+_, ocd = call("POST", "/api/certification-bodies", {"name": "OCD Brasil", "type": 1, "email": "Ocd@Brasil.com", "phone": "11 9999"}, token=ENG, expect=201)
 check(ocd["email"] == "ocd@brasil.com" and ocd["version"] == 1, "organismo criado e versionado")
 
 full = {
@@ -192,8 +204,8 @@ check(len(ver_ocd) == 1, "histórico de versões do organismo")
 # ---- revisão herda tudo e recalcula o texto de pagamento a partir do cadastro
 _, p1_rev = revise(p1["id"], {"items": ITEMS, "deliverables": [2]})
 check(p1_rev["laboratoryId"] == lab1["id"], "revisão herda o laboratório (mesmo com dois ativos)")
-check(p1_rev["paymentMethod"] == 1 and p1_rev["deliverables"] == [2], "revisão herda forma de pagamento e aceita entregáveis novos")
-call("PUT", f"/api/clients/{cli['id']}", {"name": "Cliente Planilha", "cnpj": "33.333.333/0001-33", "defaultPaymentTerms": "30/60 DDL",
+check(p1_rev["paymentMethod"] == 1 and p1_rev["deliverables"] == [2, 3], "revisão herda forma de pagamento e aceita entregáveis novos (selo mantido)")
+call("PUT", f"/api/clients/{cli['id']}", {"name": "Cliente Planilha", "cnpj": "33.333.333/0001-91", "defaultPaymentTerms": "30/60 DDL",
                                           "contacts": [{"id": cli["contacts"][0]["id"], "name": "Bia", "email": "b@x.com", "phone": "1"}]},
      token=COM, expect=200)
 # Rev.00 emitida há 2 dias (solicitada há 3): tempo de resposta = 1 dia, e a revisão herda essa emissão.
@@ -269,7 +281,7 @@ check("laboratório" in str(err), "revisão de proposta sem laboratório pede o 
 _, p0_rev = revise(p0["id"], {"items": ITEMS, "laboratoryId": lab2["id"]})
 check(p0_rev["laboratoryName"] == "Calibração", "revisão de proposta antiga aceita laboratório informado")
 
-call("PUT", f"/api/clients/{cli['id']}", {"name": "Cliente Planilha", "cnpj": "33.333.333/0001-33", "defaultPaymentTerms": "",
+call("PUT", f"/api/clients/{cli['id']}", {"name": "Cliente Planilha", "cnpj": "33.333.333/0001-91", "defaultPaymentTerms": "",
                                           "contacts": [{"id": cli["contacts"][0]["id"], "name": "Bia", "email": "b@x.com", "phone": "1"}]},
      token=COM, expect=200)
 st, err = revise(p1_rev["id"], {"items": ITEMS}, expect=400)
@@ -291,10 +303,10 @@ check(overview["stats"]["approvedValue"] == 270, "visão geral do cliente soma o
 call("POST", f"/api/proposals/{lang3['id']}/revisions", {"items": ITEMS}, token=COM, expect=400)
 
 # ---- permissões dos cadastros novos
-call("PUT", f"/api/certification-bodies/{ocd['id']}", {"name": "OCD Brasil", "type": 1}, token=ENG, expect=403)
+call("PUT", f"/api/certification-bodies/{ocd['id']}", {"name": "OCD Brasil", "type": 1}, token=COM, expect=403)
 call("DELETE", f"/api/laboratories/{lab2['id']}", token=COM, expect=403)
-call("DELETE", f"/api/certification-bodies/{ocd['id']}", token=ENG, expect=403)
-_, ocd_v2 = call("PUT", f"/api/certification-bodies/{ocd['id']}", {"name": "OCD Brasil", "type": 2, "email": "novo@ocd.com"}, token=COM, expect=200)
+call("DELETE", f"/api/certification-bodies/{ocd['id']}", token=COM, expect=403)
+_, ocd_v2 = call("PUT", f"/api/certification-bodies/{ocd['id']}", {"name": "OCD Brasil", "type": 2, "email": "novo@ocd.com"}, token=ENG, expect=200)
 check(ocd_v2["version"] == 2, "editar organismo gera nova versão")
 _, p2_frozen = call("GET", f"/api/proposals/{p2['id']}", token=COM, expect=200)
 check(p2_frozen["certificationBody"]["type"] == 1 and p2_frozen["certificationBody"]["contactEmail"] == "ocd@brasil.com",
@@ -302,7 +314,7 @@ check(p2_frozen["certificationBody"]["type"] == 1 and p2_frozen["certificationBo
 
 # ---- exclusão protegida
 call("DELETE", f"/api/laboratories/{lab2['id']}", token=ADM, expect=400)
-call("DELETE", f"/api/certification-bodies/{ocd['id']}", token=COM, expect=400)
+call("DELETE", f"/api/certification-bodies/{ocd['id']}", token=ENG, expect=400)
 call("DELETE", f"/api/laboratories/{inactive['id']}", token=ADM, expect=204)
 
 print()

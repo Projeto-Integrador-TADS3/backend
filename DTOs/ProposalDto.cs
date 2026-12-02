@@ -21,6 +21,8 @@ public class ProposalItemServiceDto
     public int ServiceVersion { get; set; }
     public string Description { get; set; } = string.Empty;
     public ServiceType Type { get; set; }
+    /// <summary>Classificação NATEL do serviço no momento da proposta; null = sem selo.</summary>
+    public ServiceClassification? Classification { get; set; }
     public int DeadlineDays { get; set; }
     [Money]
     public decimal? UnitPrice { get; set; }
@@ -147,6 +149,8 @@ public class ProposalDto
     public ProposalLanguage ResultLanguage { get; set; }
     public ProposalCertificationBodyDto? CertificationBody { get; set; }
     public List<DeliverableType> Deliverables { get; set; } = new();
+    /// <summary>Selo NATEL derivado da classificação dos serviços.</summary>
+    public NatelSealDto Natel { get; set; } = new();
 
     [Money]
     public decimal? InternalValue { get; set; }

@@ -65,6 +65,12 @@ public class ProposalItemModel : BaseModel
             throw new ArgumentException($"A tecnologia selecionada não pertence ao equipamento {equipment.Name}.");
         }
 
+        if (services.Any(s => s.TechnologyId.HasValue && technology.TechnologyId.HasValue && s.TechnologyId != technology.TechnologyId))
+        {
+            throw new ArgumentException(
+                $"Um ou mais serviços não são da tecnologia {technology.Name} do equipamento {equipment.Name}.");
+        }
+
         if (services.Count == 0)
         {
             throw new ArgumentException($"Selecione pelo menos um serviço para o equipamento {equipment.Name}.");
@@ -74,9 +80,6 @@ public class ProposalItemModel : BaseModel
         {
             throw new ArgumentException($"Um ou mais serviços não pertencem ao equipamento {equipment.Name}.");
         }
-
-        var analysis = equipment.CriticalAnalysis
-            ?? throw new InvalidOperationException("Análise crítica do equipamento não carregada.");
 
         var item = new ProposalItemModel
         {
@@ -88,24 +91,26 @@ public class ProposalItemModel : BaseModel
             EquipmentModelName = equipment.Model ?? string.Empty,
             ManufacturerId = equipment.ManufacturerId,
             ManufacturerName = equipment.Manufacturer?.Name ?? string.Empty,
-            Requirement = equipment.Requirement ?? string.Empty,
-            Scope = equipment.Scope ?? string.Empty,
+            // Requisito e escopo geral deixaram de existir; o escopo agora é o da tecnologia.
+            Requirement = string.Empty,
+            Scope = string.Empty,
             TechnologyId = technology.Id,
             TechnologyName = technology.Name,
             TechnologyDescription = technology.Description ?? string.Empty,
-            CriticalAnalysisId = analysis.Id,
-            CriticalAnalysisVersion = analysis.Version,
-            CriticalAnalysisTitle = analysis.Title,
-            CriticalAnalysisContent = analysis.Content ?? string.Empty,
-            EngineerHours = analysis.EngineerHours,
-            TechnicianHours = analysis.TechnicianHours,
+            // A análise crítica foi extinta: as colunas ficam só para propostas antigas.
+            CriticalAnalysisId = Guid.Empty,
+            CriticalAnalysisVersion = 0,
+            CriticalAnalysisTitle = string.Empty,
+            CriticalAnalysisContent = string.Empty,
+            EngineerHours = services.Sum(s => s.EngineerHours),
+            TechnicianHours = services.Sum(s => s.TechnicianHours),
             EquipmentQuantity = equipmentQuantity,
             SampleQuantity = sampleQuantity
         };
 
         foreach (var service in services)
         {
-            item.Services.Add(ProposalServiceModel.FromService(proposalId, item.Id, service, equipmentQuantity));
+            item.Services.Add(ProposalServiceModel.FromService(proposalId, item.Id, service, equipment, equipmentQuantity));
         }
 
         item.Subtotal = item.Services.Sum(s => s.LineTotal);

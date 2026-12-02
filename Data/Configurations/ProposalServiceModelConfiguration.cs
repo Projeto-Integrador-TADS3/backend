@@ -19,6 +19,7 @@ public class ProposalServiceModelConfiguration : IEntityTypeConfiguration<Propos
         builder.Property(x => x.ServiceVersion).IsRequired();
         builder.Property(x => x.Description).IsRequired().HasMaxLength(255);
         builder.Property(x => x.Type).IsRequired().HasConversion<string>().HasMaxLength(20);
+        builder.Property(x => x.Classification).IsRequired(false).HasConversion<string>().HasMaxLength(20);
         builder.Property(x => x.DeadlineDays).IsRequired();
 
         builder.Property(x => x.PriceAtTime).IsRequired().HasPrecision(18, 2);

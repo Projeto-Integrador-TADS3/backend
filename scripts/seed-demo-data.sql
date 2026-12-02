@@ -40,83 +40,112 @@ BEGIN
   ('10000000-0000-0000-0000-000000000005', 'APC Schneider', 1, now_utc, NULL)
   ON DUPLICATE KEY UPDATE Name = VALUES(Name);
 
-  INSERT INTO CriticalAnalyses (Id, Title, Content, EngineerHours, TechnicianHours, Version, CreatedAt, UpdatedAt) VALUES
-  ('90000000-0000-0000-0000-000000000001', 'Infraestrutura de datacenter',
-   '<p>Verificar alimentação redundante, aterramento, espaço em rack e janela de manutenção.</p>', 8, 12, 1, now_utc, NULL),
-  ('90000000-0000-0000-0000-000000000002', 'Rede e conectividade',
-   '<p>Validar topologia, VLANs existentes, pontos de rede e requisitos de PoE.</p>', 6, 4, 1, now_utc, NULL),
-  ('90000000-0000-0000-0000-000000000003', 'Estações de trabalho',
-   '<p>Confirmar imagem padrão, licenças e política de segurança do cliente.</p>', 2, 3, 1, now_utc, NULL),
-  ('90000000-0000-0000-0000-000000000004', 'Energia e proteção elétrica',
-   '<p>Medir carga, autonomia necessária e condições do circuito dedicado.</p>', 3, 6, 1, now_utc, NULL)
-  ON DUPLICATE KEY UPDATE Title = VALUES(Title), Content = VALUES(Content),
-    EngineerHours = VALUES(EngineerHours), TechnicianHours = VALUES(TechnicianHours);
+  -- Modelos pertencem ao fabricante (sem tela própria; criados ao salvar o equipamento).
+  INSERT INTO ManufacturerModels (Id, ManufacturerId, Name, CreatedAt, UpdatedAt) VALUES
+  ('e0000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-000000000001', 'R750xs', now_utc, NULL),
+  ('e0000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-000000000001', 'PowerVault ME5024', now_utc, NULL),
+  ('e0000000-0000-0000-0000-000000000003', '10000000-0000-0000-0000-000000000002', 'DL380 Gen11', now_utc, NULL),
+  ('e0000000-0000-0000-0000-000000000004', '10000000-0000-0000-0000-000000000002', 'EliteBook 840 G10', now_utc, NULL),
+  ('e0000000-0000-0000-0000-000000000005', '10000000-0000-0000-0000-000000000003', 'ThinkStation P3', now_utc, NULL),
+  ('e0000000-0000-0000-0000-000000000006', '10000000-0000-0000-0000-000000000003', 'ThinkCentre M90q', now_utc, NULL),
+  ('e0000000-0000-0000-0000-000000000007', '10000000-0000-0000-0000-000000000004', 'Catalyst 9500', now_utc, NULL),
+  ('e0000000-0000-0000-0000-000000000008', '10000000-0000-0000-0000-000000000004', 'Firepower 1120', now_utc, NULL),
+  ('e0000000-0000-0000-0000-000000000009', '10000000-0000-0000-0000-000000000004', 'Catalyst 9162I', now_utc, NULL),
+  ('e0000000-0000-0000-0000-000000000010', '10000000-0000-0000-0000-000000000005', 'Smart-UPS SRT 3000', now_utc, NULL),
+  ('e0000000-0000-0000-0000-000000000011', '10000000-0000-0000-0000-000000000005', 'AP8941', now_utc, NULL),
+  ('e0000000-0000-0000-0000-000000000012', '10000000-0000-0000-0000-000000000001', 'R640', now_utc, NULL)
+  ON DUPLICATE KEY UPDATE UpdatedAt = UpdatedAt;
 
-  INSERT INTO Equipments (Id, Name, ManufacturerId, Model, Requirement, Scope, CriticalAnalysisId, IsActive, Version, CreatedAt, UpdatedAt) VALUES
-  ('40000000-0000-0000-0000-000000000001', 'Servidor Rack PowerEdge', '10000000-0000-0000-0000-000000000001', 'R750xs', 'Rack 42U dedicado', '<p>Instalação, validação de RAID, firmware e entrega documentada.</p>', '90000000-0000-0000-0000-000000000001', 1, 1, now_utc, NULL),
-  ('40000000-0000-0000-0000-000000000002', 'Storage Corporativo', '10000000-0000-0000-0000-000000000001', 'PowerVault ME5024', 'Rede 10GbE', '<p>Provisionamento de volumes, pools e boas práticas de backup.</p>', '90000000-0000-0000-0000-000000000001', 1, 1, now_utc, NULL),
-  ('40000000-0000-0000-0000-000000000003', 'Servidor HPE ProLiant', '10000000-0000-0000-0000-000000000002', 'DL380 Gen11', 'Energia redundante', '<p>Preparação para virtualização e monitoramento básico.</p>', '90000000-0000-0000-0000-000000000001', 1, 1, now_utc, NULL),
-  ('40000000-0000-0000-0000-000000000004', 'Notebook Corporativo', '10000000-0000-0000-0000-000000000002', 'EliteBook 840 G10', 'Windows 11 Pro', '<p>Imagem padrão, criptografia, políticas e aplicativos base.</p>', '90000000-0000-0000-0000-000000000003', 1, 1, now_utc, NULL),
-  ('40000000-0000-0000-0000-000000000005', 'Workstation CAD', '10000000-0000-0000-0000-000000000003', 'ThinkStation P3', 'GPU dedicada', '<p>Drivers certificados e testes de desempenho.</p>', '90000000-0000-0000-0000-000000000003', 1, 1, now_utc, NULL),
-  ('40000000-0000-0000-0000-000000000006', 'Desktop Operacional', '10000000-0000-0000-0000-000000000003', 'ThinkCentre M90q', 'Rede cabeada', '<p>Domínio, antivírus e perfil de usuário.</p>', '90000000-0000-0000-0000-000000000003', 1, 1, now_utc, NULL),
-  ('40000000-0000-0000-0000-000000000007', 'Switch Core', '10000000-0000-0000-0000-000000000004', 'Catalyst 9500', 'Fibra disponível', '<p>VLANs, uplinks, STP e baseline de segurança.</p>', '90000000-0000-0000-0000-000000000002', 1, 1, now_utc, NULL),
-  ('40000000-0000-0000-0000-000000000008', 'Firewall de Borda', '10000000-0000-0000-0000-000000000004', 'Firepower 1120', 'Link dedicado', '<p>Políticas de borda, NAT, VPN e regras iniciais.</p>', '90000000-0000-0000-0000-000000000002', 1, 1, now_utc, NULL),
-  ('40000000-0000-0000-0000-000000000009', 'Access Point Wi-Fi 6', '10000000-0000-0000-0000-000000000004', 'Catalyst 9162I', 'PoE disponível', '<p>Site survey, SSIDs e segurança WPA2/WPA3.</p>', '90000000-0000-0000-0000-000000000002', 1, 1, now_utc, NULL),
-  ('40000000-0000-0000-0000-000000000010', 'Nobreak Rack', '10000000-0000-0000-0000-000000000005', 'Smart-UPS SRT 3000', 'Circuito dedicado', '<p>Instalação, autonomia estimada e teste de transferência.</p>', '90000000-0000-0000-0000-000000000004', 1, 1, now_utc, NULL),
-  ('40000000-0000-0000-0000-000000000011', 'PDU Gerenciável', '10000000-0000-0000-0000-000000000005', 'AP8941', 'Rack padrão', '<p>Rede, usuários e monitoramento de consumo.</p>', '90000000-0000-0000-0000-000000000004', 1, 1, now_utc, NULL),
-  ('40000000-0000-0000-0000-000000000012', 'Servidor Legado', '10000000-0000-0000-0000-000000000001', 'R640', 'Inventário prévio', '<p>Mantido para histórico e consultas.</p>', '90000000-0000-0000-0000-000000000001', 0, 1, now_utc, NULL)
+  -- Tipo (Ensaio/Calibração) e acreditação: equipamento acreditado gera o selo Anatel na proposta.
+  INSERT INTO Equipments (Id, Name, ManufacturerId, Model, ManufacturerModelId, Type, IsAccredited, IsActive, Version, CreatedAt, UpdatedAt) VALUES
+  ('40000000-0000-0000-0000-000000000001', 'Servidor Rack PowerEdge', '10000000-0000-0000-0000-000000000001', 'R750xs', (SELECT Id FROM ManufacturerModels WHERE ManufacturerId = '10000000-0000-0000-0000-000000000001' AND Name = 'R750xs'), 'Ensaio', 0, 1, 1, now_utc, NULL),
+  ('40000000-0000-0000-0000-000000000002', 'Storage Corporativo', '10000000-0000-0000-0000-000000000001', 'PowerVault ME5024', (SELECT Id FROM ManufacturerModels WHERE ManufacturerId = '10000000-0000-0000-0000-000000000001' AND Name = 'PowerVault ME5024'), 'Ensaio', 0, 1, 1, now_utc, NULL),
+  ('40000000-0000-0000-0000-000000000003', 'Servidor HPE ProLiant', '10000000-0000-0000-0000-000000000002', 'DL380 Gen11', (SELECT Id FROM ManufacturerModels WHERE ManufacturerId = '10000000-0000-0000-0000-000000000002' AND Name = 'DL380 Gen11'), 'Ensaio', 0, 1, 1, now_utc, NULL),
+  ('40000000-0000-0000-0000-000000000004', 'Notebook Corporativo', '10000000-0000-0000-0000-000000000002', 'EliteBook 840 G10', (SELECT Id FROM ManufacturerModels WHERE ManufacturerId = '10000000-0000-0000-0000-000000000002' AND Name = 'EliteBook 840 G10'), 'Ensaio', 1, 1, 1, now_utc, NULL),
+  ('40000000-0000-0000-0000-000000000005', 'Workstation CAD', '10000000-0000-0000-0000-000000000003', 'ThinkStation P3', (SELECT Id FROM ManufacturerModels WHERE ManufacturerId = '10000000-0000-0000-0000-000000000003' AND Name = 'ThinkStation P3'), 'Ensaio', 0, 1, 1, now_utc, NULL),
+  ('40000000-0000-0000-0000-000000000006', 'Desktop Operacional', '10000000-0000-0000-0000-000000000003', 'ThinkCentre M90q', (SELECT Id FROM ManufacturerModels WHERE ManufacturerId = '10000000-0000-0000-0000-000000000003' AND Name = 'ThinkCentre M90q'), 'Ensaio', 0, 1, 1, now_utc, NULL),
+  ('40000000-0000-0000-0000-000000000007', 'Switch Core', '10000000-0000-0000-0000-000000000004', 'Catalyst 9500', (SELECT Id FROM ManufacturerModels WHERE ManufacturerId = '10000000-0000-0000-0000-000000000004' AND Name = 'Catalyst 9500'), 'Ensaio', 1, 1, 1, now_utc, NULL),
+  ('40000000-0000-0000-0000-000000000008', 'Firewall de Borda', '10000000-0000-0000-0000-000000000004', 'Firepower 1120', (SELECT Id FROM ManufacturerModels WHERE ManufacturerId = '10000000-0000-0000-0000-000000000004' AND Name = 'Firepower 1120'), 'Ensaio', 0, 1, 1, now_utc, NULL),
+  ('40000000-0000-0000-0000-000000000009', 'Access Point Wi-Fi 6', '10000000-0000-0000-0000-000000000004', 'Catalyst 9162I', (SELECT Id FROM ManufacturerModels WHERE ManufacturerId = '10000000-0000-0000-0000-000000000004' AND Name = 'Catalyst 9162I'), 'Ensaio', 1, 1, 1, now_utc, NULL),
+  ('40000000-0000-0000-0000-000000000010', 'Nobreak Rack', '10000000-0000-0000-0000-000000000005', 'Smart-UPS SRT 3000', (SELECT Id FROM ManufacturerModels WHERE ManufacturerId = '10000000-0000-0000-0000-000000000005' AND Name = 'Smart-UPS SRT 3000'), 'Calibracao', 0, 1, 1, now_utc, NULL),
+  ('40000000-0000-0000-0000-000000000011', 'PDU Gerenciável', '10000000-0000-0000-0000-000000000005', 'AP8941', (SELECT Id FROM ManufacturerModels WHERE ManufacturerId = '10000000-0000-0000-0000-000000000005' AND Name = 'AP8941'), 'Calibracao', 0, 1, 1, now_utc, NULL),
+  ('40000000-0000-0000-0000-000000000012', 'Servidor Legado', '10000000-0000-0000-0000-000000000001', 'R640', (SELECT Id FROM ManufacturerModels WHERE ManufacturerId = '10000000-0000-0000-0000-000000000001' AND Name = 'R640'), 'Ensaio', 0, 0, 1, now_utc, NULL)
   ON DUPLICATE KEY UPDATE Name = VALUES(Name), ManufacturerId = VALUES(ManufacturerId), Model = VALUES(Model),
-    Requirement = VALUES(Requirement), Scope = VALUES(Scope), CriticalAnalysisId = VALUES(CriticalAnalysisId),
+    ManufacturerModelId = VALUES(ManufacturerModelId), Type = VALUES(Type), IsAccredited = VALUES(IsAccredited),
     IsActive = VALUES(IsActive);
 
-  DELETE FROM EquipmentTechnologies WHERE Id LIKE 'a0000000-%';
-  INSERT INTO EquipmentTechnologies (Id, EquipmentId, Name, Description, CreatedAt, UpdatedAt) VALUES
-  ('a0000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'Rede 10GbE', '<p>Interfaces SFP+ 10 Gb.</p>', now_utc, NULL),
-  ('a0000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000001', 'Rede 25GbE', '<p>Interfaces SFP28 25 Gb.</p>', now_utc, NULL),
-  ('a0000000-0000-0000-0000-000000000003', '40000000-0000-0000-0000-000000000002', 'iSCSI', '<p>Acesso em bloco via iSCSI.</p>', now_utc, NULL),
-  ('a0000000-0000-0000-0000-000000000004', '40000000-0000-0000-0000-000000000002', 'Fibre Channel', '<p>Acesso em bloco via FC 32 Gb.</p>', now_utc, NULL),
-  ('a0000000-0000-0000-0000-000000000005', '40000000-0000-0000-0000-000000000003', 'Rede 10GbE', '<p>Interfaces SFP+ 10 Gb.</p>', now_utc, NULL),
-  ('a0000000-0000-0000-0000-000000000006', '40000000-0000-0000-0000-000000000004', 'Wi-Fi 6E', '<p>Rede sem fio 6 GHz.</p>', now_utc, NULL),
-  ('a0000000-0000-0000-0000-000000000007', '40000000-0000-0000-0000-000000000004', 'LTE', '<p>Modem 4G integrado.</p>', now_utc, NULL),
-  ('a0000000-0000-0000-0000-000000000008', '40000000-0000-0000-0000-000000000005', 'GPU NVIDIA RTX', '<p>Placa de vídeo profissional.</p>', now_utc, NULL),
-  ('a0000000-0000-0000-0000-000000000009', '40000000-0000-0000-0000-000000000006', 'Ethernet 1GbE', '<p>Rede cabeada padrão.</p>', now_utc, NULL),
-  ('a0000000-0000-0000-0000-000000000010', '40000000-0000-0000-0000-000000000007', 'Ethernet 40GbE', '<p>Uplinks QSFP+.</p>', now_utc, NULL),
-  ('a0000000-0000-0000-0000-000000000011', '40000000-0000-0000-0000-000000000007', 'PoE+', '<p>Alimentação de dispositivos pela rede.</p>', now_utc, NULL),
-  ('a0000000-0000-0000-0000-000000000012', '40000000-0000-0000-0000-000000000008', 'VPN IPsec', '<p>Túneis site-to-site.</p>', now_utc, NULL),
-  ('a0000000-0000-0000-0000-000000000013', '40000000-0000-0000-0000-000000000009', 'Wi-Fi 6', '<p>802.11ax 2,4 e 5 GHz.</p>', now_utc, NULL),
-  ('a0000000-0000-0000-0000-000000000014', '40000000-0000-0000-0000-000000000009', 'Bluetooth LE', '<p>Rádio BLE para localização.</p>', now_utc, NULL),
-  ('a0000000-0000-0000-0000-000000000015', '40000000-0000-0000-0000-000000000010', 'Online dupla conversão', '<p>Topologia online.</p>', now_utc, NULL),
-  ('a0000000-0000-0000-0000-000000000016', '40000000-0000-0000-0000-000000000011', 'Monitoramento SNMP', '<p>Gerência via SNMP v3.</p>', now_utc, NULL),
-  ('a0000000-0000-0000-0000-000000000017', '40000000-0000-0000-0000-000000000012', 'Rede 1GbE', '<p>Interfaces legadas.</p>', now_utc, NULL);
+  -- Catálogo de tecnologias (dropdown de seleção).
+  INSERT INTO Technologies (Id, Name, CreatedAt, UpdatedAt) VALUES
+  ('d0000000-0000-0000-0000-000000000001', 'Rede 10GbE', now_utc, NULL),
+  ('d0000000-0000-0000-0000-000000000002', 'Rede 25GbE', now_utc, NULL),
+  ('d0000000-0000-0000-0000-000000000003', 'iSCSI', now_utc, NULL),
+  ('d0000000-0000-0000-0000-000000000004', 'Fibre Channel', now_utc, NULL),
+  ('d0000000-0000-0000-0000-000000000006', 'Wi-Fi 6E', now_utc, NULL),
+  ('d0000000-0000-0000-0000-000000000007', 'LTE', now_utc, NULL),
+  ('d0000000-0000-0000-0000-000000000008', 'GPU NVIDIA RTX', now_utc, NULL),
+  ('d0000000-0000-0000-0000-000000000009', 'Ethernet 1GbE', now_utc, NULL),
+  ('d0000000-0000-0000-0000-000000000010', 'Ethernet 40GbE', now_utc, NULL),
+  ('d0000000-0000-0000-0000-000000000011', 'PoE+', now_utc, NULL),
+  ('d0000000-0000-0000-0000-000000000012', 'VPN IPsec', now_utc, NULL),
+  ('d0000000-0000-0000-0000-000000000013', 'Wi-Fi 6', now_utc, NULL),
+  ('d0000000-0000-0000-0000-000000000014', 'Bluetooth LE', now_utc, NULL),
+  ('d0000000-0000-0000-0000-000000000015', 'Online dupla conversão', now_utc, NULL),
+  ('d0000000-0000-0000-0000-000000000016', 'Monitoramento SNMP', now_utc, NULL),
+  ('d0000000-0000-0000-0000-000000000017', 'Rede 1GbE', now_utc, NULL)
+  ON DUPLICATE KEY UPDATE UpdatedAt = UpdatedAt;
 
-  INSERT INTO Services (Id, EquipmentId, Description, Price, BasePrice, FinancialPrice, CommercialPrice, CommercialWeight, DeadlineDays, Type, Version, CreatedAt, UpdatedAt) VALUES
-  ('50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 'Instalação física e cabeamento do servidor', 1850, 1850, 1850, 1850, 100, 3, 'Externo', 1, now_utc, NULL),
-  ('50000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000001', 'Configuração de RAID, BIOS e firmware', 2200, 2200, 2200, 2200, 100, 4, 'Interno', 1, now_utc, NULL),
-  ('50000000-0000-0000-0000-000000000003', '40000000-0000-0000-0000-000000000002', 'Provisionamento de storage e volumes', 3200, 3200, 3200, 3200, 100, 5, 'Interno', 1, now_utc, NULL),
-  ('50000000-0000-0000-0000-000000000004', '40000000-0000-0000-0000-000000000002', 'Integração de backup e snapshots', 2800, 2800, 2800, 2800, 100, 4, 'Externo', 1, now_utc, NULL),
-  ('50000000-0000-0000-0000-000000000005', '40000000-0000-0000-0000-000000000003', 'Preparação para virtualização', 2600, 2600, 2600, 2600, 100, 4, 'Interno', 1, now_utc, NULL),
-  ('50000000-0000-0000-0000-000000000006', '40000000-0000-0000-0000-000000000003', 'Instalação onsite HPE ProLiant', 1950, 1950, 1950, 1950, 100, 3, 'Externo', 1, now_utc, NULL),
-  ('50000000-0000-0000-0000-000000000007', '40000000-0000-0000-0000-000000000004', 'Imagem corporativa e políticas', 480, 480, 480, 480, 100, 2, 'Interno', 1, now_utc, NULL),
-  ('50000000-0000-0000-0000-000000000008', '40000000-0000-0000-0000-000000000004', 'Entrega assistida para usuários', 650, 650, 650, 650, 100, 2, 'Externo', 1, now_utc, NULL),
-  ('50000000-0000-0000-0000-000000000009', '40000000-0000-0000-0000-000000000005', 'Setup CAD e drivers certificados', 1350, 1350, 1350, 1350, 100, 3, 'Interno', 1, now_utc, NULL),
-  ('50000000-0000-0000-0000-000000000010', '40000000-0000-0000-0000-000000000005', 'Teste de desempenho gráfico', 900, 900, 900, 900, 100, 2, 'Interno', 1, now_utc, NULL),
-  ('50000000-0000-0000-0000-000000000011', '40000000-0000-0000-0000-000000000006', 'Configuração de domínio e perfil', 420, 420, 420, 420, 100, 1, 'Interno', 1, now_utc, NULL),
-  ('50000000-0000-0000-0000-000000000012', '40000000-0000-0000-0000-000000000006', 'Instalação em lote no cliente', 780, 780, 780, 780, 100, 2, 'Externo', 1, now_utc, NULL),
-  ('50000000-0000-0000-0000-000000000013', '40000000-0000-0000-0000-000000000007', 'Configuração de VLANs e trunks', 2400, 2400, 2400, 2400, 100, 4, 'Interno', 1, now_utc, NULL),
-  ('50000000-0000-0000-0000-000000000014', '40000000-0000-0000-0000-000000000007', 'Instalação em rack e certificação', 2100, 2100, 2100, 2100, 100, 3, 'Externo', 1, now_utc, NULL),
-  ('50000000-0000-0000-0000-000000000015', '40000000-0000-0000-0000-000000000008', 'Políticas de firewall e NAT', 3100, 3100, 3100, 3100, 100, 5, 'Interno', 1, now_utc, NULL),
-  ('50000000-0000-0000-0000-000000000016', '40000000-0000-0000-0000-000000000008', 'VPN site-to-site e acesso remoto', 2600, 2600, 2600, 2600, 100, 4, 'Interno', 1, now_utc, NULL),
-  ('50000000-0000-0000-0000-000000000017', '40000000-0000-0000-0000-000000000009', 'Site survey simplificado', 1500, 1500, 1500, 1500, 100, 3, 'Externo', 1, now_utc, NULL),
-  ('50000000-0000-0000-0000-000000000018', '40000000-0000-0000-0000-000000000009', 'Configuração de SSIDs e roaming', 1250, 1250, 1250, 1250, 100, 3, 'Interno', 1, now_utc, NULL),
-  ('50000000-0000-0000-0000-000000000019', '40000000-0000-0000-0000-000000000010', 'Instalação e teste de autonomia', 980, 980, 980, 980, 100, 2, 'Externo', 1, now_utc, NULL),
-  ('50000000-0000-0000-0000-000000000020', '40000000-0000-0000-0000-000000000010', 'Configuração de alertas do nobreak', 760, 760, 760, 760, 100, 1, 'Interno', 1, now_utc, NULL),
-  ('50000000-0000-0000-0000-000000000021', '40000000-0000-0000-0000-000000000011', 'Configuração da PDU gerenciável', 690, 690, 690, 690, 100, 1, 'Interno', 1, now_utc, NULL),
-  ('50000000-0000-0000-0000-000000000022', '40000000-0000-0000-0000-000000000011', 'Organização elétrica do rack', 840, 840, 840, 840, 100, 2, 'Externo', 1, now_utc, NULL),
-  ('50000000-0000-0000-0000-000000000023', '40000000-0000-0000-0000-000000000012', 'Inventário e laudo técnico legado', 620, 620, 620, 620, 100, 2, 'Interno', 1, now_utc, NULL),
-  ('50000000-0000-0000-0000-000000000024', '40000000-0000-0000-0000-000000000012', 'Migração assistida de servidor legado', 3600, 3600, 3600, 3600, 100, 6, 'Externo', 1, now_utc, NULL)
-  ON DUPLICATE KEY UPDATE EquipmentId = VALUES(EquipmentId), Description = VALUES(Description), Price = VALUES(Price),
+  -- Tecnologias de cada equipamento, com o escopo por tecnologia.
+  DELETE FROM EquipmentTechnologies WHERE Id LIKE 'a0000000-%';
+  INSERT INTO EquipmentTechnologies (Id, EquipmentId, TechnologyId, Name, Description, CreatedAt, UpdatedAt) VALUES
+  ('a0000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', (SELECT Id FROM Technologies WHERE Name = 'Rede 10GbE'), 'Rede 10GbE', '<p>Interfaces SFP+ 10 Gb.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000001', (SELECT Id FROM Technologies WHERE Name = 'Rede 25GbE'), 'Rede 25GbE', '<p>Interfaces SFP28 25 Gb.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000003', '40000000-0000-0000-0000-000000000002', (SELECT Id FROM Technologies WHERE Name = 'iSCSI'), 'iSCSI', '<p>Acesso em bloco via iSCSI.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000004', '40000000-0000-0000-0000-000000000002', (SELECT Id FROM Technologies WHERE Name = 'Fibre Channel'), 'Fibre Channel', '<p>Acesso em bloco via FC 32 Gb.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000005', '40000000-0000-0000-0000-000000000003', (SELECT Id FROM Technologies WHERE Name = 'Rede 10GbE'), 'Rede 10GbE', '<p>Interfaces SFP+ 10 Gb.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000006', '40000000-0000-0000-0000-000000000004', (SELECT Id FROM Technologies WHERE Name = 'Wi-Fi 6E'), 'Wi-Fi 6E', '<p>Rede sem fio 6 GHz.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000007', '40000000-0000-0000-0000-000000000004', (SELECT Id FROM Technologies WHERE Name = 'LTE'), 'LTE', '<p>Modem 4G integrado.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000008', '40000000-0000-0000-0000-000000000005', (SELECT Id FROM Technologies WHERE Name = 'GPU NVIDIA RTX'), 'GPU NVIDIA RTX', '<p>Placa de vídeo profissional.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000009', '40000000-0000-0000-0000-000000000006', (SELECT Id FROM Technologies WHERE Name = 'Ethernet 1GbE'), 'Ethernet 1GbE', '<p>Rede cabeada padrão.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000010', '40000000-0000-0000-0000-000000000007', (SELECT Id FROM Technologies WHERE Name = 'Ethernet 40GbE'), 'Ethernet 40GbE', '<p>Uplinks QSFP+.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000011', '40000000-0000-0000-0000-000000000007', (SELECT Id FROM Technologies WHERE Name = 'PoE+'), 'PoE+', '<p>Alimentação de dispositivos pela rede.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000012', '40000000-0000-0000-0000-000000000008', (SELECT Id FROM Technologies WHERE Name = 'VPN IPsec'), 'VPN IPsec', '<p>Túneis site-to-site.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000013', '40000000-0000-0000-0000-000000000009', (SELECT Id FROM Technologies WHERE Name = 'Wi-Fi 6'), 'Wi-Fi 6', '<p>802.11ax 2,4 e 5 GHz.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000014', '40000000-0000-0000-0000-000000000009', (SELECT Id FROM Technologies WHERE Name = 'Bluetooth LE'), 'Bluetooth LE', '<p>Rádio BLE para localização.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000015', '40000000-0000-0000-0000-000000000010', (SELECT Id FROM Technologies WHERE Name = 'Online dupla conversão'), 'Online dupla conversão', '<p>Topologia online.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000016', '40000000-0000-0000-0000-000000000011', (SELECT Id FROM Technologies WHERE Name = 'Monitoramento SNMP'), 'Monitoramento SNMP', '<p>Gerência via SNMP v3.</p>', now_utc, NULL),
+  ('a0000000-0000-0000-0000-000000000017', '40000000-0000-0000-0000-000000000012', (SELECT Id FROM Technologies WHERE Name = 'Rede 1GbE'), 'Rede 1GbE', '<p>Interfaces legadas.</p>', now_utc, NULL);
+
+  -- Serviço = equipamento + tecnologia + tipo (sem descrição). Horas operacionais definidas pelo Engenheiro.
+  INSERT INTO Services (Id, EquipmentId, TechnologyId, Price, BasePrice, FinancialPrice, CommercialPrice, CommercialWeight, DeadlineDays, Type, EngineerHours, TechnicianHours, Version, CreatedAt, UpdatedAt) VALUES
+  ('50000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', (SELECT Id FROM Technologies WHERE Name = 'Rede 10GbE'), 1850, 1850, 1850, 1850, 100, 3, 'Externo', 8, 12, 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000001', (SELECT Id FROM Technologies WHERE Name = 'Rede 10GbE'), 2200, 2200, 2200, 2200, 100, 4, 'Interno', 8, 12, 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000003', '40000000-0000-0000-0000-000000000002', (SELECT Id FROM Technologies WHERE Name = 'Fibre Channel'), 3200, 3200, 3200, 3200, 100, 5, 'Interno', 8, 12, 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000004', '40000000-0000-0000-0000-000000000002', (SELECT Id FROM Technologies WHERE Name = 'Fibre Channel'), 2800, 2800, 2800, 2800, 100, 4, 'Externo', 8, 12, 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000005', '40000000-0000-0000-0000-000000000003', (SELECT Id FROM Technologies WHERE Name = 'Rede 10GbE'), 2600, 2600, 2600, 2600, 100, 4, 'Interno', 8, 12, 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000006', '40000000-0000-0000-0000-000000000003', (SELECT Id FROM Technologies WHERE Name = 'Rede 10GbE'), 1950, 1950, 1950, 1950, 100, 3, 'Externo', 8, 12, 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000007', '40000000-0000-0000-0000-000000000004', (SELECT Id FROM Technologies WHERE Name = 'Wi-Fi 6E'), 480, 480, 480, 480, 100, 2, 'Interno', 2, 3, 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000008', '40000000-0000-0000-0000-000000000004', (SELECT Id FROM Technologies WHERE Name = 'Wi-Fi 6E'), 650, 650, 650, 650, 100, 2, 'Externo', 2, 3, 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000009', '40000000-0000-0000-0000-000000000005', (SELECT Id FROM Technologies WHERE Name = 'GPU NVIDIA RTX'), 1350, 1350, 1350, 1350, 100, 3, 'Interno', 2, 3, 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000010', '40000000-0000-0000-0000-000000000005', (SELECT Id FROM Technologies WHERE Name = 'GPU NVIDIA RTX'), 900, 900, 900, 900, 100, 2, 'Externo', 2, 3, 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000011', '40000000-0000-0000-0000-000000000006', (SELECT Id FROM Technologies WHERE Name = 'Ethernet 1GbE'), 420, 420, 420, 420, 100, 1, 'Interno', 2, 3, 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000012', '40000000-0000-0000-0000-000000000006', (SELECT Id FROM Technologies WHERE Name = 'Ethernet 1GbE'), 780, 780, 780, 780, 100, 2, 'Externo', 2, 3, 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000013', '40000000-0000-0000-0000-000000000007', (SELECT Id FROM Technologies WHERE Name = 'Ethernet 40GbE'), 2400, 2400, 2400, 2400, 100, 4, 'Interno', 6, 4, 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000014', '40000000-0000-0000-0000-000000000007', (SELECT Id FROM Technologies WHERE Name = 'Ethernet 40GbE'), 2100, 2100, 2100, 2100, 100, 3, 'Externo', 6, 4, 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000015', '40000000-0000-0000-0000-000000000008', (SELECT Id FROM Technologies WHERE Name = 'VPN IPsec'), 3100, 3100, 3100, 3100, 100, 5, 'Interno', 6, 4, 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000016', '40000000-0000-0000-0000-000000000008', (SELECT Id FROM Technologies WHERE Name = 'VPN IPsec'), 2600, 2600, 2600, 2600, 100, 4, 'Externo', 6, 4, 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000017', '40000000-0000-0000-0000-000000000009', (SELECT Id FROM Technologies WHERE Name = 'Wi-Fi 6'), 1500, 1500, 1500, 1500, 100, 3, 'Externo', 6, 4, 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000018', '40000000-0000-0000-0000-000000000009', (SELECT Id FROM Technologies WHERE Name = 'Wi-Fi 6'), 1250, 1250, 1250, 1250, 100, 3, 'Interno', 6, 4, 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000019', '40000000-0000-0000-0000-000000000010', (SELECT Id FROM Technologies WHERE Name = 'Online dupla conversão'), 980, 980, 980, 980, 100, 2, 'Externo', 3, 6, 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000020', '40000000-0000-0000-0000-000000000010', (SELECT Id FROM Technologies WHERE Name = 'Online dupla conversão'), 760, 760, 760, 760, 100, 1, 'Interno', 3, 6, 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000021', '40000000-0000-0000-0000-000000000011', (SELECT Id FROM Technologies WHERE Name = 'Monitoramento SNMP'), 690, 690, 690, 690, 100, 1, 'Interno', 3, 6, 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000022', '40000000-0000-0000-0000-000000000011', (SELECT Id FROM Technologies WHERE Name = 'Monitoramento SNMP'), 840, 840, 840, 840, 100, 2, 'Externo', 3, 6, 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000023', '40000000-0000-0000-0000-000000000012', (SELECT Id FROM Technologies WHERE Name = 'Rede 1GbE'), 620, 620, 620, 620, 100, 2, 'Interno', 8, 12, 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000024', '40000000-0000-0000-0000-000000000012', (SELECT Id FROM Technologies WHERE Name = 'Rede 1GbE'), 3600, 3600, 3600, 3600, 100, 6, 'Externo', 8, 12, 1, now_utc, NULL),
+  ('50000000-0000-0000-0000-000000000025', '40000000-0000-0000-0000-000000000009', (SELECT Id FROM Technologies WHERE Name = 'Bluetooth LE'), 1100, 1100, 1100, 1100, 100, 3, 'Interno', 6, 4, 1, now_utc, NULL)
+  ON DUPLICATE KEY UPDATE EquipmentId = VALUES(EquipmentId), TechnologyId = VALUES(TechnologyId), Price = VALUES(Price),
     BasePrice = VALUES(BasePrice), FinancialPrice = VALUES(FinancialPrice), CommercialPrice = VALUES(CommercialPrice),
-    CommercialWeight = VALUES(CommercialWeight), DeadlineDays = VALUES(DeadlineDays), Type = VALUES(Type);
+    CommercialWeight = VALUES(CommercialWeight), DeadlineDays = VALUES(DeadlineDays), Type = VALUES(Type),
+    EngineerHours = VALUES(EngineerHours), TechnicianHours = VALUES(TechnicianHours);
 
   DELETE FROM ServiceRoleHours WHERE Id LIKE 'b0000000-%';
   INSERT INTO ServiceRoleHours (Id, ServiceId, Role, Hours, HourlyRate, CreatedAt, UpdatedAt) VALUES
@@ -162,17 +191,17 @@ BEGIN
 
   INSERT INTO Companies (Id, Name, TradeName, Cnpj, StateRegistration, MunicipalRegistration, Email, Phone, Website, Segment,
                          ZipCode, Street, Number, Complement, District, City, State, Address, Notes, DefaultPaymentTerms, Version, CreatedAt, UpdatedAt) VALUES
-  ('30000000-0000-0000-0000-000000000001', 'Atlas Energia Ltda', 'Atlas Energia', '12.345.678/0001-10', '110.042.490.114', '', 'contato@atlasenergia.com.br', '(11) 4002-1000', 'atlasenergia.com.br', 'Energia',
+  ('30000000-0000-0000-0000-000000000001', 'Atlas Energia Ltda', 'Atlas Energia', '12.345.678/0001-95', '110.042.490.114', '', 'contato@atlasenergia.com.br', '(11) 4002-1000', 'atlasenergia.com.br', 'Energia',
    '01310-100', 'Av. Paulista', '1000', '12º andar', 'Bela Vista', 'São Paulo', 'SP', '', 'Cliente estratégico: prioridade em janelas noturnas.', '30 dias após a emissão da nota fiscal', 1, now_utc, NULL),
-  ('30000000-0000-0000-0000-000000000002', 'Norte Cloud Services S.A.', 'Norte Cloud', '23.456.789/0001-20', '', '', 'compras@nortecloud.com.br', '(21) 4002-2000', 'nortecloud.com.br', 'Tecnologia',
+  ('30000000-0000-0000-0000-000000000002', 'Norte Cloud Services S.A.', 'Norte Cloud', '23.456.789/0001-95', '', '', 'compras@nortecloud.com.br', '(21) 4002-2000', 'nortecloud.com.br', 'Tecnologia',
    '20011-000', 'Rua da Assembleia', '88', '', 'Centro', 'Rio de Janeiro', 'RJ', '', '', 'Boleto em 28 dias', 1, now_utc, NULL),
   ('30000000-0000-0000-0000-000000000003', 'Logix Transportes Ltda', 'Logix', '34.567.890/0001-30', '062.307.904.0081', '', 'ti@logix.com.br', '(31) 4002-3000', 'logix.com.br', 'Logística',
    '30130-000', 'Av. Amazonas', '2300', '', 'Centro', 'Belo Horizonte', 'MG', '', '', '45 dias após a emissão da nota fiscal', 1, now_utc, NULL),
-  ('30000000-0000-0000-0000-000000000004', 'Hospital Viva Mais S.A.', 'Hospital Viva Mais', '45.678.901/0001-40', '', '1.234.567', 'engenharia@vivamais.com.br', '(41) 4002-4000', 'vivamais.com.br', 'Saúde',
+  ('30000000-0000-0000-0000-000000000004', 'Hospital Viva Mais S.A.', 'Hospital Viva Mais', '45.678.901/0001-75', '', '1.234.567', 'engenharia@vivamais.com.br', '(41) 4002-4000', 'vivamais.com.br', 'Saúde',
    '80020-310', 'Rua XV de Novembro', '650', '', 'Centro', 'Curitiba', 'PR', '', 'Acesso às áreas técnicas exige agendamento com 48 h.', 'Faturamento em 30 dias, mediante empenho', 1, now_utc, NULL),
-  ('30000000-0000-0000-0000-000000000005', 'Mercurio Retail Group Ltda', 'Mercurio', '56.789.012/0001-50', '096/3150843', '', 'operacoes@mercurioretail.com.br', '(51) 4002-5000', 'mercurioretail.com.br', 'Varejo',
+  ('30000000-0000-0000-0000-000000000005', 'Mercurio Retail Group Ltda', 'Mercurio', '56.789.012/0001-00', '096/3150843', '', 'operacoes@mercurioretail.com.br', '(51) 4002-5000', 'mercurioretail.com.br', 'Varejo',
    '90160-093', 'Av. Ipiranga', '1555', 'Bloco B', 'Azenha', 'Porto Alegre', 'RS', '', '', 'Boleto em 21 dias', 1, now_utc, NULL)
-  ON DUPLICATE KEY UPDATE Name = VALUES(Name), TradeName = VALUES(TradeName), StateRegistration = VALUES(StateRegistration),
+  ON DUPLICATE KEY UPDATE Name = VALUES(Name), Cnpj = VALUES(Cnpj), TradeName = VALUES(TradeName), StateRegistration = VALUES(StateRegistration),
     MunicipalRegistration = VALUES(MunicipalRegistration), Email = VALUES(Email), Phone = VALUES(Phone), Website = VALUES(Website),
     Segment = VALUES(Segment), ZipCode = VALUES(ZipCode), Street = VALUES(Street), Number = VALUES(Number),
     Complement = VALUES(Complement), District = VALUES(District), City = VALUES(City), State = VALUES(State), Notes = VALUES(Notes),
@@ -229,20 +258,20 @@ BEGIN
 
   INSERT INTO SeedTerms VALUES
   ('60000000-0000-0000-0000-000000000001', 'Portugues', 'Portugues', ',1,',     'Percentual',   5, 'ConformeCadastro', NULL, '', NULL, NULL, 3,  0, NULL, '', NULL),
-  ('60000000-0000-0000-0000-000000000002', 'Portugues', 'Portugues', ',1,3,',   'Percentual',   0, 'AVista',           NULL, '', NULL, NULL, 2,  0, NULL, '', NULL),
+  ('60000000-0000-0000-0000-000000000002', 'Portugues', 'Portugues', ',1,',     'Percentual',   0, 'AVista',           NULL, '', NULL, NULL, 2,  0, NULL, '', NULL),
   ('60000000-0000-0000-0000-000000000003', 'Portugues', 'Portugues', ',2,',     'Valor',      500, 'Parcelado',           3, 'Entrada em 30 dias', NULL, NULL, 5, 0, NULL, '', NULL),
   ('60000000-0000-0000-0000-000000000004', 'Portugues', 'Portugues', ',1,3,4,', 'Percentual',  10, 'Parcelado',           2, '', 'f0000000-0000-0000-0000-000000000001', 'SOL-2026-0142', 4, 0, NULL, '', NULL),
-  ('60000000-0000-0000-0000-000000000005', 'Ingles',    'Ingles',    ',1,',     'Percentual',   0, 'ConformeCadastro', NULL, '', NULL, NULL, 2,  0, NULL, '', NULL),
-  ('60000000-0000-0000-0000-000000000006', 'Portugues', 'Portugues', ',1,3,5,', 'Valor',      300, 'AVista',           NULL, '', NULL, NULL, 2,  0, NULL, '', NULL),
-  ('60000000-0000-0000-0000-000000000007', 'Portugues', 'Portugues', ',1,',     'Percentual',   0, 'Parcelado',           4, '', NULL, NULL, 1,  0, NULL, '', NULL),
-  ('60000000-0000-0000-0000-000000000008', 'Portugues', 'Ingles',    ',2,',     'Percentual',   3, 'ConformeCadastro', NULL, '', 'f0000000-0000-0000-0000-000000000002', 'Pedido 8841', 3, 0, NULL, '', NULL),
-  ('60000000-0000-0000-0000-000000000009', 'Portugues', 'Portugues', ',1,3,4,', 'Percentual',  15, 'AVista',           NULL, '', 'f0000000-0000-0000-0000-000000000001', 'SOL-2026-0187', 6, 0, NULL, '', NULL),
+  ('60000000-0000-0000-0000-000000000005', 'Ingles',    'Ingles',    ',1,3,',   'Percentual',   0, 'ConformeCadastro', NULL, '', NULL, NULL, 2,  0, NULL, '', NULL),
+  ('60000000-0000-0000-0000-000000000006', 'Portugues', 'Portugues', ',1,5,',   'Valor',      300, 'AVista',           NULL, '', NULL, NULL, 2,  0, NULL, '', NULL),
+  ('60000000-0000-0000-0000-000000000007', 'Portugues', 'Portugues', ',1,3,',   'Percentual',   0, 'Parcelado',           4, '', NULL, NULL, 1,  0, NULL, '', NULL),
+  ('60000000-0000-0000-0000-000000000008', 'Portugues', 'Ingles',    ',2,3,',   'Percentual',   3, 'ConformeCadastro', NULL, '', 'f0000000-0000-0000-0000-000000000002', 'Pedido 8841', 3, 0, NULL, '', NULL),
+  ('60000000-0000-0000-0000-000000000009', 'Portugues', 'Portugues', ',1,4,',   'Percentual',  15, 'AVista',           NULL, '', 'f0000000-0000-0000-0000-000000000001', 'SOL-2026-0187', 6, 0, NULL, '', NULL),
   ('60000000-0000-0000-0000-000000000010', 'Portugues', 'Portugues', ',1,',     'Percentual',   0, 'Parcelado',           6, 'Primeira parcela na aprovação', NULL, '', 1, 0, NULL, '', NULL),
   ('60000000-0000-0000-0000-000000000011', 'Portugues', 'Portugues', ',1,',     'Percentual',   0, 'AVista',           NULL, '', NULL, NULL, 2,  0, NULL, '', NULL),
-  ('60000000-0000-0000-0000-000000000012', 'Portugues', 'Portugues', ',1,',     'Percentual',   0, 'ConformeCadastro', NULL, '', NULL, NULL, 2,  0, NULL, '', NULL),
+  ('60000000-0000-0000-0000-000000000012', 'Portugues', 'Portugues', ',1,3,',   'Percentual',   0, 'ConformeCadastro', NULL, '', NULL, NULL, 2,  0, NULL, '', NULL),
   ('60000000-0000-0000-0000-000000000013', 'Portugues', 'Portugues', ',2,',     'Valor',      150, 'AVista',           NULL, '', NULL, NULL, 1,  0, NULL, '', NULL),
   ('60000000-0000-0000-0000-000000000014', 'Portugues', 'Portugues', ',1,3,',   'Percentual',   8, 'Parcelado',           3, '', 'f0000000-0000-0000-0000-000000000001', 'SOL-2026-0231', 2, 0, NULL, '', NULL),
-  ('60000000-0000-0000-0000-000000000015', 'Portugues', 'Portugues', ',1,',     'Percentual',   5, 'ConformeCadastro', NULL, '', NULL, NULL, 2,  1, '60000000-0000-0000-0000-000000000012',
+  ('60000000-0000-0000-0000-000000000015', 'Portugues', 'Portugues', ',1,3,',   'Percentual',   5, 'ConformeCadastro', NULL, '', NULL, NULL, 2,  1, '60000000-0000-0000-0000-000000000012',
    'Ajuste de quantidade: de 150 para 180 equipamentos, a pedido do cliente.', 9);
 
   INSERT INTO SeedItem VALUES
@@ -256,7 +285,7 @@ BEGIN
   ('c0000000-0000-0000-0000-000000000008', '60000000-0000-0000-0000-000000000006', 0, '40000000-0000-0000-0000-000000000008', 'a0000000-0000-0000-0000-000000000012', 1, 0),
   ('c0000000-0000-0000-0000-000000000009', '60000000-0000-0000-0000-000000000007', 0, '40000000-0000-0000-0000-000000000009', 'a0000000-0000-0000-0000-000000000013', 20, 2),
   ('c0000000-0000-0000-0000-000000000010', '60000000-0000-0000-0000-000000000008', 0, '40000000-0000-0000-0000-000000000005', 'a0000000-0000-0000-0000-000000000008', 6, 1),
-  ('c0000000-0000-0000-0000-000000000011', '60000000-0000-0000-0000-000000000008', 1, '40000000-0000-0000-0000-000000000007', 'a0000000-0000-0000-0000-000000000011', 1, 0),
+  ('c0000000-0000-0000-0000-000000000011', '60000000-0000-0000-0000-000000000008', 1, '40000000-0000-0000-0000-000000000007', 'a0000000-0000-0000-0000-000000000010', 1, 0),
   ('c0000000-0000-0000-0000-000000000012', '60000000-0000-0000-0000-000000000009', 0, '40000000-0000-0000-0000-000000000010', 'a0000000-0000-0000-0000-000000000015', 1, 0),
   ('c0000000-0000-0000-0000-000000000013', '60000000-0000-0000-0000-000000000010', 0, '40000000-0000-0000-0000-000000000011', 'a0000000-0000-0000-0000-000000000016', 4, 0),
   ('c0000000-0000-0000-0000-000000000014', '60000000-0000-0000-0000-000000000011', 0, '40000000-0000-0000-0000-000000000008', 'a0000000-0000-0000-0000-000000000012', 2, 0),
@@ -297,7 +326,7 @@ BEGIN
   ('c0000000-0000-0000-0000-000000000015', '50000000-0000-0000-0000-000000000008'),
   ('c0000000-0000-0000-0000-000000000016', '50000000-0000-0000-0000-000000000019'),
   ('c0000000-0000-0000-0000-000000000017', '50000000-0000-0000-0000-000000000017'),
-  ('c0000000-0000-0000-0000-000000000018', '50000000-0000-0000-0000-000000000018'),
+  ('c0000000-0000-0000-0000-000000000018', '50000000-0000-0000-0000-000000000025'),
   ('c0000000-0000-0000-0000-000000000019', '50000000-0000-0000-0000-000000000011'),
   ('c0000000-0000-0000-0000-000000000019', '50000000-0000-0000-0000-000000000012'),
   ('c0000000-0000-0000-0000-000000000020', '50000000-0000-0000-0000-000000000007'),
@@ -352,22 +381,23 @@ BEGIN
     EngineerHours, TechnicianHours, EquipmentQuantity, SampleQuantity, Subtotal, CreatedAt, UpdatedAt)
   SELECT
     si.Id, si.ProposalId, si.Ord, e.Id, e.Version, e.Name, e.Model,
-    m.Id, m.Name, e.Requirement, COALESCE(e.Scope, ''), t.Id, t.Name, t.Description,
-    ca.Id, ca.Version, ca.Title, ca.Content,
-    ca.EngineerHours, ca.TechnicianHours, si.EquipmentQuantity, si.SampleQuantity, 0, p.CreatedAt, NULL
+    m.Id, m.Name, '', '', t.Id, t.Name, t.Description,
+    '00000000-0000-0000-0000-000000000000', 0, '', '',
+    0, 0, si.EquipmentQuantity, si.SampleQuantity, 0, p.CreatedAt, NULL
   FROM SeedItem si
   JOIN Proposals p ON p.Id = si.ProposalId
   JOIN Equipments e ON e.Id = si.EquipmentId
   JOIN Manufacturers m ON m.Id = e.ManufacturerId
-  JOIN CriticalAnalyses ca ON ca.Id = e.CriticalAnalysisId
   JOIN EquipmentTechnologies t ON t.Id = si.TechnologyId;
 
   INSERT INTO ProposalServices (
-    Id, ProposalId, ProposalItemId, ServiceId, ServiceVersion, Description, Type, DeadlineDays,
+    Id, ProposalId, ProposalItemId, ServiceId, ServiceVersion, Description, Type, Classification, DeadlineDays,
     PriceAtTime, BasePriceAtTime, FinancialPriceAtTime, CommercialPriceAtTime, CommercialWeightAtTime,
     Quantity, LineTotal, RoleHoursJson, CreatedAt, UpdatedAt)
   SELECT
-    UUID(), i.ProposalId, i.Id, s.Id, s.Version, s.Description, s.Type, s.DeadlineDays,
+    UUID(), i.ProposalId, i.Id, s.Id, s.Version,
+    CONCAT(IF(e.Type = 'Calibracao', 'Calibração', 'Ensaio'), ' de ', tc.Name, ' — ', e.Name), s.Type,
+    IF(e.IsAccredited = 1, 'Acreditado', NULL), s.DeadlineDays,
     s.Price, s.BasePrice, s.FinancialPrice, s.CommercialPrice, s.CommercialWeight,
     i.EquipmentQuantity, ROUND(s.Price * i.EquipmentQuantity, 2),
     COALESCE((SELECT JSON_ARRAYAGG(JSON_OBJECT('Role', r.Role, 'Hours', r.Hours, 'HourlyRate', r.HourlyRate,
@@ -376,11 +406,22 @@ BEGIN
     i.CreatedAt, NULL
   FROM SeedItemService sis
   JOIN ProposalItems i ON i.Id = sis.ItemId
-  JOIN Services s ON s.Id = sis.ServiceId;
+  JOIN Services s ON s.Id = sis.ServiceId
+  JOIN Equipments e ON e.Id = s.EquipmentId
+  JOIN Technologies tc ON tc.Id = s.TechnologyId;
 
   UPDATE ProposalItems i
-  SET i.Subtotal = (SELECT COALESCE(SUM(ps.LineTotal), 0) FROM ProposalServices ps WHERE ps.ProposalItemId = i.Id)
+  SET i.Subtotal = (SELECT COALESCE(SUM(ps.LineTotal), 0) FROM ProposalServices ps WHERE ps.ProposalItemId = i.Id),
+      i.EngineerHours = (SELECT COALESCE(SUM(s.EngineerHours), 0) FROM ProposalServices ps JOIN Services s ON s.Id = ps.ServiceId WHERE ps.ProposalItemId = i.Id),
+      i.TechnicianHours = (SELECT COALESCE(SUM(s.TechnicianHours), 0) FROM ProposalServices ps JOIN Services s ON s.Id = ps.ServiceId WHERE ps.ProposalItemId = i.Id)
   WHERE i.ProposalId LIKE '60000000-%';
+
+  -- Selo Anatel automático: proposta com equipamento acreditado recebe a classificação; o entregável "Selo Anatel" (3)
+  -- já vem nas condições comerciais acima exatamente dessas propostas.
+  UPDATE Proposals p
+  SET p.NatelClassification = 'Acreditado'
+  WHERE p.Id LIKE '60000000-%'
+    AND EXISTS (SELECT 1 FROM ProposalServices ps WHERE ps.ProposalId = p.Id AND ps.Classification = 'Acreditado');
 
   UPDATE Proposals p
   JOIN SeedProposal sp ON sp.Id = p.Id

@@ -14,6 +14,7 @@ public class ProposalServiceModel : BaseModel
     public int ServiceVersion { get; private set; }
     public string Description { get; private set; } = string.Empty;
     public ServiceType Type { get; private set; }
+    public ServiceClassification? Classification { get; private set; }
     public int DeadlineDays { get; private set; }
 
     public decimal PriceAtTime { get; private set; }
@@ -29,9 +30,16 @@ public class ProposalServiceModel : BaseModel
     {
     }
 
-    public static ProposalServiceModel FromService(Guid proposalId, Guid proposalItemId, ServiceModel service, int quantity)
+    public static ProposalServiceModel FromService(
+        Guid proposalId,
+        Guid proposalItemId,
+        ServiceModel service,
+        EquipmentModel equipment,
+        int quantity)
     {
         ArgumentNullException.ThrowIfNull(service);
+        ArgumentNullException.ThrowIfNull(equipment);
+        var description = ServiceLabel.Describe(service, equipment);
         if (quantity < 1)
         {
             throw new ArgumentException("A quantidade de equipamentos deve ser maior que zero.");
@@ -39,7 +47,7 @@ public class ProposalServiceModel : BaseModel
 
         if (service.Price < 0m)
         {
-            throw new ArgumentException($"O serviço {service.Description} tem preço negativo.");
+            throw new ArgumentException($"O serviço {description} tem preço negativo.");
         }
 
         var roleHours = service.RoleHours
@@ -53,8 +61,10 @@ public class ProposalServiceModel : BaseModel
             ProposalItemId = proposalItemId,
             ServiceId = service.Id,
             ServiceVersion = service.Version,
-            Description = service.Description,
+            Description = description.Length > 255 ? description[..255] : description,
             Type = service.Type,
+            // O selo Anatel vem do equipamento: acreditado => serviço Acreditado; senão, sem selo.
+            Classification = equipment.IsAccredited ? ServiceClassification.Acreditado : null,
             DeadlineDays = service.DeadlineDays,
             PriceAtTime = service.Price,
             BasePriceAtTime = service.BasePrice,

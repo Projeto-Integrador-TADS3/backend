@@ -16,9 +16,13 @@ public class ServiceModelConfiguration : IEntityTypeConfiguration<ServiceModel>
         builder.Property(x => x.EquipmentId)
             .IsRequired();
 
-        builder.Property(x => x.Description)
-            .IsRequired()
-            .HasMaxLength(255);
+        builder.HasOne(x => x.Technology)
+            .WithMany()
+            .HasForeignKey(x => x.TechnologyId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.Property(x => x.EngineerHours).IsRequired().HasPrecision(10, 2).HasDefaultValue(0m);
+        builder.Property(x => x.TechnicianHours).IsRequired().HasPrecision(10, 2).HasDefaultValue(0m);
 
         builder.Property(x => x.Price)
             .IsRequired()

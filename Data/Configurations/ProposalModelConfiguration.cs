@@ -32,6 +32,7 @@ public class ProposalModelConfiguration : IEntityTypeConfiguration<ProposalModel
         builder.HasIndex(x => new { x.Status, x.ApprovedAt });
         builder.HasIndex(x => x.Stage);
         builder.HasIndex(x => x.ExpectedDeliveryAt);
+        builder.HasIndex(x => new { x.SupersededByProposalId, x.Status, x.ApprovedAt });
 
         builder.Property(x => x.Revision).IsRequired().HasDefaultValue(0);
         builder.Property(x => x.PreviousRevisionId).IsRequired(false);
@@ -59,6 +60,8 @@ public class ProposalModelConfiguration : IEntityTypeConfiguration<ProposalModel
         builder.Property(x => x.TotalEquipmentQuantity).IsRequired();
         builder.Property(x => x.TotalSampleQuantity).IsRequired();
 
+        builder.Property(x => x.NatelClassification).IsRequired(false).HasConversion<string>().HasMaxLength(20);
+        builder.Ignore(x => x.HasNatelSeal);
         builder.Ignore(x => x.IsCurrentRevision);
         builder.Ignore(x => x.DisplayCode);
         builder.Ignore(x => x.Deliverables);

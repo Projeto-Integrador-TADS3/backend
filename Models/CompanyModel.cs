@@ -166,7 +166,7 @@ public class CompanyModel : BaseModel, IVersionedEntity
         TradeName = TextRules.Limit(details.TradeName, 120, "Nome fantasia");
         StateRegistration = TextRules.Limit(details.StateRegistration, 30, "Inscrição estadual");
         MunicipalRegistration = TextRules.Limit(details.MunicipalRegistration, 30, "Inscrição municipal");
-        Email = TextRules.Limit(details.Email, 180, "E-mail").ToLowerInvariant();
+        Email = TextRules.OptionalEmail(details.Email, 180, "E-mail da empresa").ToLowerInvariant();
         Phone = TextRules.Limit(details.Phone, 30, "Telefone");
         Website = TextRules.Limit(details.Website, 200, "Site");
         Segment = TextRules.Limit(details.Segment, 120, "Segmento");

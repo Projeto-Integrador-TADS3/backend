@@ -15,6 +15,10 @@ public class EquipmentTechnologyModelConfiguration : IEntityTypeConfiguration<Eq
         builder.Property(x => x.Name).IsRequired().HasMaxLength(120);
         builder.Property(x => x.Description).IsRequired().HasColumnType("longtext");
         builder.HasIndex(x => new { x.EquipmentId, x.Name }).IsUnique();
+        builder.HasOne(x => x.Technology)
+            .WithMany()
+            .HasForeignKey(x => x.TechnologyId)
+            .OnDelete(DeleteBehavior.Restrict);
         builder.Property(x => x.CreatedAt).IsRequired();
         builder.Property(x => x.UpdatedAt).IsRequired(false);
     }

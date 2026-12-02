@@ -353,7 +353,6 @@ public class ProposalService
 
         var equipments = await _context.Equipments
             .Include(e => e.Manufacturer)
-            .Include(e => e.CriticalAnalysis)
             .Include(e => e.Technologies)
             .AsSplitQuery()
             .AsNoTracking()
@@ -374,6 +373,7 @@ public class ProposalService
 
         var services = await _context.Services
             .Include(s => s.RoleHours)
+            .Include(s => s.Technology)
             .AsNoTracking()
             .Where(s => serviceIds.Contains(s.Id))
             .ToDictionaryAsync(s => s.Id);
@@ -381,6 +381,17 @@ public class ProposalService
         if (services.Count != serviceIds.Count)
         {
             throw new ArgumentException("Um ou mais serviços não foram encontrados.");
+        }
+
+        // Serviço Externo nasce sem preço (cadastrado pelo Engenheiro) até o Comercial precificar.
+        var unpriced = services.Values
+            .Where(s => s.Type == ServiceType.Externo && s.Price <= 0m)
+            .Select(s => ServiceLabel.Describe(s, equipments.GetValueOrDefault(s.EquipmentId)))
+            .ToList();
+        if (unpriced.Count > 0)
+        {
+            throw new ArgumentException(
+                $"O serviço Externo \"{string.Join("\", \"", unpriced)}\" ainda não tem preço. Peça ao Comercial para precificá-lo antes de incluir na proposta.");
         }
 
         return new Catalog(equipments, services);

@@ -278,48 +278,6 @@ namespace backend_tads3.Data.Migrations
                     b.ToTable("Contacts", (string)null);
                 });
 
-            modelBuilder.Entity("Models.CriticalAnalysisModel", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("char(36)");
-
-                    b.Property<string>("Content")
-                        .IsRequired()
-                        .HasColumnType("longtext");
-
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<decimal>("EngineerHours")
-                        .ValueGeneratedOnAdd()
-                        .HasPrecision(10, 2)
-                        .HasColumnType("decimal(10,2)")
-                        .HasDefaultValue(0m);
-
-                    b.Property<decimal>("TechnicianHours")
-                        .ValueGeneratedOnAdd()
-                        .HasPrecision(10, 2)
-                        .HasColumnType("decimal(10,2)")
-                        .HasDefaultValue(0m);
-
-                    b.Property<string>("Title")
-                        .IsRequired()
-                        .HasMaxLength(120)
-                        .HasColumnType("varchar(120)");
-
-                    b.Property<DateTime?>("UpdatedAt")
-                        .HasColumnType("datetime(6)");
-
-                    b.Property<int>("Version")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("int")
-                        .HasDefaultValue(1);
-
-                    b.HasKey("Id");
-
-                    b.ToTable("CriticalAnalyses", (string)null);
-                });
-
             modelBuilder.Entity("Models.DocumentLogoModel", b =>
                 {
                     b.Property<string>("Sha256")
@@ -390,8 +348,10 @@ namespace backend_tads3.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("datetime(6)");
 
-                    b.Property<Guid>("CriticalAnalysisId")
-                        .HasColumnType("char(36)");
+                    b.Property<bool>("IsAccredited")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(false);
 
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
@@ -399,6 +359,9 @@ namespace backend_tads3.Data.Migrations
                         .HasDefaultValue(true);
 
                     b.Property<Guid>("ManufacturerId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("ManufacturerModelId")
                         .HasColumnType("char(36)");
 
                     b.Property<string>("Model")
@@ -411,13 +374,15 @@ namespace backend_tads3.Data.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("varchar(120)");
 
-                    b.Property<string>("Requirement")
-                        .IsRequired()
-                        .HasMaxLength(40)
-                        .HasColumnType("varchar(40)");
+                    b.Property<Guid?>("SourceEquipmentId")
+                        .HasColumnType("char(36)");
 
-                    b.Property<string>("Scope")
-                        .HasColumnType("longtext");
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)")
+                        .HasDefaultValue("Ensaio");
 
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime(6)");
@@ -429,9 +394,11 @@ namespace backend_tads3.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CriticalAnalysisId");
-
                     b.HasIndex("ManufacturerId");
+
+                    b.HasIndex("ManufacturerModelId");
+
+                    b.HasIndex("SourceEquipmentId");
 
                     b.ToTable("Equipments", (string)null);
                 });
@@ -509,10 +476,15 @@ namespace backend_tads3.Data.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("varchar(120)");
 
+                    b.Property<Guid?>("TechnologyId")
+                        .HasColumnType("char(36)");
+
                     b.Property<DateTime?>("UpdatedAt")
                         .HasColumnType("datetime(6)");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("TechnologyId");
 
                     b.HasIndex("EquipmentId", "Name")
                         .IsUnique();
@@ -571,6 +543,33 @@ namespace backend_tads3.Data.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Manufacturers", (string)null);
+                });
+
+            modelBuilder.Entity("Models.ManufacturerModelEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("ManufacturerId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ManufacturerId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("ManufacturerModels", (string)null);
                 });
 
             modelBuilder.Entity("Models.ProposalDocumentSettingsModel", b =>
@@ -1069,6 +1068,10 @@ namespace backend_tads3.Data.Migrations
                     b.Property<int>("MaxDeadlineDays")
                         .HasColumnType("int");
 
+                    b.Property<string>("NatelClassification")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
+
                     b.Property<string>("Notes")
                         .IsRequired()
                         .HasColumnType("longtext");
@@ -1181,6 +1184,8 @@ namespace backend_tads3.Data.Migrations
 
                     b.HasIndex("SupersededByProposalId", "CreatedAt");
 
+                    b.HasIndex("SupersededByProposalId", "Status", "ApprovedAt");
+
                     b.ToTable("Proposals", (string)null);
                 });
 
@@ -1209,6 +1214,10 @@ namespace backend_tads3.Data.Migrations
                     b.Property<decimal>("BasePriceAtTime")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Classification")
+                        .HasMaxLength(20)
+                        .HasColumnType("varchar(20)");
 
                     b.Property<decimal>("CommercialPriceAtTime")
                         .HasPrecision(18, 2)
@@ -1343,10 +1352,11 @@ namespace backend_tads3.Data.Migrations
                     b.Property<int>("DeadlineDays")
                         .HasColumnType("int");
 
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
+                    b.Property<decimal>("EngineerHours")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)")
+                        .HasDefaultValue(0m);
 
                     b.Property<Guid>("EquipmentId")
                         .HasColumnType("char(36)");
@@ -1358,6 +1368,15 @@ namespace backend_tads3.Data.Migrations
                     b.Property<decimal>("Price")
                         .HasPrecision(18, 2)
                         .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal>("TechnicianHours")
+                        .ValueGeneratedOnAdd()
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<Guid?>("TechnologyId")
+                        .HasColumnType("char(36)");
 
                     b.Property<string>("Type")
                         .IsRequired()
@@ -1375,6 +1394,8 @@ namespace backend_tads3.Data.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("EquipmentId");
+
+                    b.HasIndex("TechnologyId");
 
                     b.ToTable("Services", (string)null);
                 });
@@ -1412,6 +1433,30 @@ namespace backend_tads3.Data.Migrations
                         .IsUnique();
 
                     b.ToTable("ServiceRoleHours", (string)null);
+                });
+
+            modelBuilder.Entity("Models.TechnologyModel", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("char(36)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("varchar(120)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("Technologies", (string)null);
                 });
 
             modelBuilder.Entity("Models.UserModel", b =>
@@ -1474,21 +1519,25 @@ namespace backend_tads3.Data.Migrations
 
             modelBuilder.Entity("Models.EquipmentModel", b =>
                 {
-                    b.HasOne("Models.CriticalAnalysisModel", "CriticalAnalysis")
-                        .WithMany("Equipments")
-                        .HasForeignKey("CriticalAnalysisId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
-
                     b.HasOne("Models.ManufacturerModel", "Manufacturer")
                         .WithMany("Equipments")
                         .HasForeignKey("ManufacturerId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.Navigation("CriticalAnalysis");
+                    b.HasOne("Models.ManufacturerModelEntry", "ManufacturerModel")
+                        .WithMany()
+                        .HasForeignKey("ManufacturerModelId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("Models.EquipmentModel", null)
+                        .WithMany()
+                        .HasForeignKey("SourceEquipmentId")
+                        .OnDelete(DeleteBehavior.SetNull);
 
                     b.Navigation("Manufacturer");
+
+                    b.Navigation("ManufacturerModel");
                 });
 
             modelBuilder.Entity("Models.EquipmentPhotoModel", b =>
@@ -1510,7 +1559,25 @@ namespace backend_tads3.Data.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.HasOne("Models.TechnologyModel", "Technology")
+                        .WithMany()
+                        .HasForeignKey("TechnologyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Equipment");
+
+                    b.Navigation("Technology");
+                });
+
+            modelBuilder.Entity("Models.ManufacturerModelEntry", b =>
+                {
+                    b.HasOne("Models.ManufacturerModel", "Manufacturer")
+                        .WithMany("ModelEntries")
+                        .HasForeignKey("ManufacturerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Manufacturer");
                 });
 
             modelBuilder.Entity("Models.ProposalEventModel", b =>
@@ -1618,7 +1685,14 @@ namespace backend_tads3.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("Models.TechnologyModel", "Technology")
+                        .WithMany()
+                        .HasForeignKey("TechnologyId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.Navigation("Equipment");
+
+                    b.Navigation("Technology");
                 });
 
             modelBuilder.Entity("Models.ServiceRoleHourModel", b =>
@@ -1639,11 +1713,6 @@ namespace backend_tads3.Data.Migrations
                     b.Navigation("Proposals");
                 });
 
-            modelBuilder.Entity("Models.CriticalAnalysisModel", b =>
-                {
-                    b.Navigation("Equipments");
-                });
-
             modelBuilder.Entity("Models.EquipmentModel", b =>
                 {
                     b.Navigation("Photos");
@@ -1656,6 +1725,8 @@ namespace backend_tads3.Data.Migrations
             modelBuilder.Entity("Models.ManufacturerModel", b =>
                 {
                     b.Navigation("Equipments");
+
+                    b.Navigation("ModelEntries");
                 });
 
             modelBuilder.Entity("Models.ProposalItemModel", b =>

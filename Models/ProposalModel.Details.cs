@@ -92,11 +92,20 @@ public partial class ProposalModel
         RequestedAt = details.RequestedAt;
         Language = details.Language;
         ResultLanguage = details.ResultLanguage;
-        DeliverableCodes = FormatDeliverableCodes(details.Deliverables);
+        DeliverableCodes = FormatDeliverableCodes(WithAutomaticSeal(details.Deliverables));
         ApplyCertificationBody(details.CertificationBody);
         ApplyDiscount(details.DiscountType, details.DiscountValue);
         ApplyPayment(details.PaymentMethod, details.Installments, details.PaymentNotes, details.ClientDefaultPaymentTerms);
         RecalculateTotals();
+    }
+
+    /// <summary>O selo Anatel é automático: entra quando há equipamento acreditado e sai quando não há.</summary>
+    private IEnumerable<DeliverableType> WithAutomaticSeal(IEnumerable<DeliverableType> deliverables)
+    {
+        var withoutSeal = deliverables.Where(d => d != DeliverableType.SeloAnatel).Distinct();
+        return NatelClassification == ServiceClassification.Acreditado
+            ? withoutSeal.Append(DeliverableType.SeloAnatel)
+            : withoutSeal;
     }
 
     public static string BuildPaymentTermsText(PaymentMethod method, int? installments, string? notes, string? clientDefaultTerms)

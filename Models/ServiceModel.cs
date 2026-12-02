@@ -6,7 +6,12 @@ public class ServiceModel : BaseModel, IVersionedEntity
 {
     public Guid EquipmentId { get; private set; }
     public EquipmentModel? Equipment { get; private set; }
-    public string Description { get; private set; } = string.Empty;
+    /// <summary>Tecnologia (do catálogo) atendida pelo serviço; deve ser uma das tecnologias do equipamento.</summary>
+    public Guid? TechnologyId { get; private set; }
+    public TechnologyModel? Technology { get; private set; }
+    /// <summary>Horas operacionais definidas pelo Engenheiro (antes ficavam na análise crítica).</summary>
+    public decimal EngineerHours { get; private set; }
+    public decimal TechnicianHours { get; private set; }
     // Price is the final weighted price used by proposals. It remains persisted for backwards compatibility.
     public decimal Price { get; private set; }
     public decimal BasePrice { get; private set; }
@@ -20,32 +25,39 @@ public class ServiceModel : BaseModel, IVersionedEntity
     public ICollection<ProposalServiceModel> ProposalServices { get; private set; } = new List<ProposalServiceModel>();
     public ICollection<ServiceRoleHourModel> RoleHours { get; private set; } = new List<ServiceRoleHourModel>();
 
-    public ServiceModel(Guid equipmentId, string description, decimal price, int deadlineDays, ServiceType type)
+    public ServiceModel(
+        Guid equipmentId,
+        TechnologyModel technology,
+        decimal price,
+        int deadlineDays,
+        ServiceType type,
+        decimal engineerHours = 0m,
+        decimal technicianHours = 0m)
     {
         SetEquipmentId(equipmentId);
-        SetDescription(description);
+        SetTechnology(technology);
         SetLegacyPricing(price);
         SetDeadlineDays(deadlineDays);
         SetType(type);
+        SetHours(engineerHours, technicianHours);
     }
 
     private ServiceModel()
     {
     }
 
-    public void UpdateDetails(string description, decimal price, int deadlineDays, ServiceType type)
+    /// <summary>Campos operacionais, editados pelo Engenheiro (e pelo Admin).</summary>
+    public void UpdateOperationalDetails(TechnologyModel technology, int deadlineDays, decimal engineerHours, decimal technicianHours)
     {
-        SetDescription(description);
-        SetLegacyPricing(price);
+        SetTechnology(technology);
         SetDeadlineDays(deadlineDays);
-        SetType(type);
+        SetHours(engineerHours, technicianHours);
         Touch();
     }
 
-    public void UpdateOperationalDetails(string description, int deadlineDays)
+    public void UpdateLegacyPrice(decimal price)
     {
-        SetDescription(description);
-        SetDeadlineDays(deadlineDays);
+        SetLegacyPricing(price);
         Touch();
     }
 
@@ -107,9 +119,14 @@ public class ServiceModel : BaseModel, IVersionedEntity
         Id,
         Version,
         EquipmentId,
-        Description,
+        EquipmentName = Equipment?.Name,
+        EquipmentModel = Equipment?.Model,
+        TechnologyId,
+        TechnologyName = Technology?.Name,
         Type = Type.ToString(),
         DeadlineDays,
+        EngineerHours,
+        TechnicianHours,
         Price,
         BasePrice,
         FinancialPrice,
@@ -121,9 +138,11 @@ public class ServiceModel : BaseModel, IVersionedEntity
             .ToList()
     };
 
-    public void UpdateEquipment(Guid equipmentId)
+    public void UpdateEquipment(EquipmentModel equipment)
     {
-        SetEquipmentId(equipmentId);
+        ArgumentNullException.ThrowIfNull(equipment);
+        SetEquipmentId(equipment.Id);
+        Equipment = equipment;
         Touch();
     }
 
@@ -137,20 +156,33 @@ public class ServiceModel : BaseModel, IVersionedEntity
         EquipmentId = equipmentId;
     }
 
-    private void SetDescription(string description)
+    private void SetTechnology(TechnologyModel technology)
     {
-        if (string.IsNullOrWhiteSpace(description))
+        Technology = technology ?? throw new ArgumentException("Tecnologia é obrigatória.");
+        TechnologyId = technology.Id;
+    }
+
+    private void SetHours(decimal engineerHours, decimal technicianHours)
+    {
+        if (engineerHours < 0m)
         {
-            throw new ArgumentException("Descrição é obrigatória.");
+            throw new ArgumentException("Horas do engenheiro não podem ser negativas.");
         }
 
-        Description = description.Trim();
+        if (technicianHours < 0m)
+        {
+            throw new ArgumentException("Horas do técnico não podem ser negativas.");
+        }
+
+        EngineerHours = Math.Round(engineerHours, 2, MidpointRounding.AwayFromZero);
+        TechnicianHours = Math.Round(technicianHours, 2, MidpointRounding.AwayFromZero);
     }
 
     private void SetLegacyPricing(decimal price)
     {
+        // O preço-base vem só das horas por cargo (RecalculatePricing); copiar o preço aqui
+        // fazia o "preço base por horas" aparecer igual ao preço final sem nenhuma hora lançada.
         SetNonNegative(price, "Preço");
-        BasePrice = price;
         FinancialPrice = price;
         CommercialPrice = price;
         CommercialWeight = 100m;

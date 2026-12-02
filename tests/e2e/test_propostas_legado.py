@@ -70,54 +70,75 @@ check(rf["roleHours"][0]["hours"] == 2.5 and rf["roleHours"][0]["hourlyRate"] ==
 _, pe = call("GET", f"/api/proposals/{LEGACY}", token=ENG, expect=200)
 check(money_keys(pe) == [], f"engenheiro: proposta sem chaves de valor {money_keys(pe)}")
 
-# 2. Equipamento com várias tecnologias
+_, adm = call("POST", "/api/auth/login", {"email": "admin@t.com", "password": "Password123!"}, expect=200)
+ADM = adm["token"]
+
+# 2. Equipamento migrado: tipo, acreditação, modelo do fabricante e tecnologias do catálogo
 _, eq = call("GET", f"/api/equipment/{EQ1}", token=COM, expect=200)
 principal = eq["technologies"][0]
-body = {"name": eq["name"], "manufacturerId": eq["manufacturerId"], "model": eq["model"], "requirement": eq["requirement"],
-        "scope": eq["scope"], "criticalAnalysisId": eq["criticalAnalysisId"], "isActive": True,
-        "technologies": [{"id": principal["id"], "name": "Principal", "description": principal["description"]},
-                         {"name": "LoRa", "description": "<p>LoRa</p>"}]}
-_, eq = call("PUT", f"/api/equipment/{EQ1}", body, token=COM, expect=200)
+check(eq["type"] == 1 and eq["isAccredited"] is False and eq["manufacturerModelId"] and principal["technologyId"],
+      "migração: equipamento vira Ensaio, não acreditado, com modelo do fabricante e tecnologia do catálogo")
+check("requirement" not in eq and "criticalAnalysisId" not in eq and "scope" not in eq, "migração: sem requisito, escopo geral e análise crítica")
+body = {"name": eq["name"], "manufacturerId": eq["manufacturerId"], "model": eq["model"], "type": 1, "isAccredited": False, "isActive": True,
+        "technologies": [{"technologyId": principal["technologyId"], "name": principal["name"], "scope": principal["scope"]},
+                         {"name": "LoRa", "scope": "<p>LoRa</p>"}]}
+call("PUT", f"/api/equipment/{EQ1}", body, token=COM, expect=403)  # Comercial só visualiza
+_, eq = call("PUT", f"/api/equipment/{EQ1}", body, token=ENG, expect=200)
 check(len(eq["technologies"]) == 2 and eq["version"] == 2, "equipamento: 2 tecnologias, versão 2")
 lora = [t for t in eq["technologies"] if t["name"] == "LoRa"][0]
 dup = dict(body, technologies=[{"name": "X"}, {"name": "x"}])
-call("PUT", f"/api/equipment/{EQ1}", dup, token=COM, expect=400)
+call("PUT", f"/api/equipment/{EQ1}", dup, token=ENG, expect=400)
 _, vers = call("GET", f"/api/versions?entityName=Equipment&entityId={EQ1}", token=COM, expect=200)
-check([v["version"] for v in vers] == [2, 1] and len(vers[0]["snapshot"]["technologies"]) == 2, "versões do equipamento: 2 e 1 com snapshot")
+check([v["version"] for v in vers] == [2, 1] and len(vers[0]["snapshot"]["technologies"]) == 2 and vers[0]["changedByUserName"] == "Engenheiro Teste",
+      "versões do equipamento: 2 e 1, com autor")
+_, techs = call("GET", "/api/equipment/technologies", token=COM, expect=200)
+check({"Principal", "LoRa"} <= {t["name"] for t in techs}, "tecnologia digitada fica salva no catálogo")
+_, models = call("GET", f"/api/manufacturers/{eq['manufacturerId']}/models?search=m", token=ENG, expect=200)
+check([m["name"] for m in models] == ["M1"], "modelos do fabricante sugeridos pelo nome")
 
-# 3. Análise crítica com horas
-_, ca = call("GET", f"/api/criticalanalyses/{CA}", token=COM, expect=200)
-_, ca = call("PUT", f"/api/criticalanalyses/{CA}", {"title": ca["title"], "content": ca["content"], "engineerHours": 8, "technicianHours": 16.5}, token=ENG, expect=200)
-check(ca["engineerHours"] == 8 and ca["technicianHours"] == 16.5 and ca["version"] == 2, "análise crítica: horas e versão 2")
+# 3. Análise crítica extinta: as horas ficam no serviço
+call("GET", f"/api/criticalanalyses/{CA}", token=COM, expect=404)
+_, s1 = call("PUT", f"/api/services/{S1}", {"technologyId": principal["technologyId"], "deadlineDays": 10, "type": 1,
+                                            "engineerHours": 8, "technicianHours": 16.5}, token=ENG, expect=200)
+check(s1["engineerHours"] == 8 and s1["technicianHours"] == 16.5 and s1["version"] == 2, "serviço: horas operacionais e versão 2")
+_, s4 = call("POST", "/api/services", {"equipmentId": EQ1, "technologyId": lora["technologyId"], "price": 100, "deadlineDays": 10, "type": 1},
+             token=ADM, expect=201)
+S4 = s4["id"]
 
 # 4. Nova proposta com quantidades, mesmo equipamento com outra tecnologia
 _, eq2 = call("GET", f"/api/equipment/{EQ2}", token=COM, expect=200)
 items = [
     {"equipmentId": EQ1, "technologyId": principal["id"], "equipmentQuantity": 150, "sampleQuantity": 3, "serviceIds": [S1, S2]},
-    {"equipmentId": EQ1, "technologyId": lora["id"], "equipmentQuantity": 10, "sampleQuantity": 1, "serviceIds": [S1]},
+    {"equipmentId": EQ1, "technologyId": lora["id"], "equipmentQuantity": 10, "sampleQuantity": 1, "serviceIds": [S4]},
     {"equipmentId": EQ2, "technologyId": eq2["technologies"][0]["id"], "equipmentQuantity": 1, "sampleQuantity": 0, "serviceIds": [S3]},
 ]
 contact2 = "88888888-8888-8888-8888-888888888882"
 _, np = call("POST", "/api/proposals", {"clientId": CLIENT, "contactId": contact2, "notes": "obs", "items": items}, token=COM, expect=201)
 check(np["totalPrice"] == 150 * 150 + 10 * 100 + 200, f"nova proposta: total 23700 (veio {np['totalPrice']})")
 check(np["items"][0]["subtotal"] == 22500 and np["totalEquipmentQuantity"] == 161 and np["totalSampleQuantity"] == 4, "nova proposta: subtotal e quantidades")
-check(np["items"][0]["engineerHours"] == 8 and np["items"][0]["technicianHours"] == 16.5, "nova proposta: horas da análise congeladas")
+check(np["items"][0]["engineerHours"] == 8 and np["items"][0]["technicianHours"] == 16.5, "nova proposta: horas dos serviços congeladas")
 check(np["client"]["contact"]["name"] == "João", "nova proposta: contato escolhido congelado")
 call("POST", "/api/proposals", {"clientId": CLIENT, "items": [items[0], items[0]]}, token=COM, expect=400)
 call("POST", "/api/proposals", {"clientId": CLIENT, "items": [dict(items[0], serviceIds=[S3])]}, token=COM, expect=400)
+call("POST", "/api/proposals", {"clientId": CLIENT, "items": [dict(items[1], serviceIds=[S1])]}, token=COM, expect=400)  # tecnologia diferente
 call("POST", "/api/proposals", {"clientId": CLIENT, "items": items}, token=ENG, expect=403)
 
 # 5. Congelamento: muda preço do serviço e o nome do equipamento
-_, s1 = call("GET", f"/api/services/{S1}", token=COM, expect=200)
-call("PUT", f"/api/services/{S1}", {"description": s1["description"], "price": 999, "deadlineDays": 10, "type": 1}, token=COM, expect=200)
-call("PUT", f"/api/equipment/{EQ1}", dict(body, name="Medidor Renomeado", technologies=[{"id": principal["id"], "name": "Principal"}, {"id": lora["id"], "name": "LoRa"}]), token=COM, expect=200)
+call("PUT", f"/api/services/{S1}", {"price": 999, "deadlineDays": 10, "type": 1}, token=COM, expect=200)
+call("PUT", f"/api/equipment/{EQ1}", dict(body, name="Medidor Renomeado",
+     technologies=[{"technologyId": principal["technologyId"], "name": "Principal"}, {"technologyId": lora["technologyId"], "name": "LoRa"}]),
+     token=ENG, expect=200)
 _, again = call("GET", f"/api/proposals/{np['id']}", token=COM, expect=200)
 check(again["totalPrice"] == 23700 and again["items"][0]["equipmentName"] == "Medidor", "proposta congelada após mudar cadastro")
 
-# 6. Serviço sem preço no corpo mantém preço; engenheiro não vê preço
-call("PUT", f"/api/services/{S1}", {"description": "Ensaio EMC", "deadlineDays": 12, "type": 1}, token=COM, expect=200)
+# 6. Comercial sem preço no corpo não muda nada; prazo é do Engenheiro; engenheiro não vê preço
+call("PUT", f"/api/services/{S1}", {"deadlineDays": 12, "type": 2}, token=COM, expect=200)
 _, s1 = call("GET", f"/api/services/{S1}", token=COM, expect=200)
-check(s1["price"] == 999 and s1["deadlineDays"] == 12, "serviço: update sem preço mantém valor")
+check(s1["price"] == 999 and s1["deadlineDays"] == 10 and s1["type"] == 1, "serviço: Comercial não altera prazo nem tipo")
+call("PUT", f"/api/services/{S1}", {"technologyId": principal["technologyId"], "deadlineDays": 12, "type": 1, "engineerHours": 8, "technicianHours": 16.5},
+     token=ENG, expect=200)
+_, s1 = call("GET", f"/api/services/{S1}", token=COM, expect=200)
+check(s1["price"] == 999 and s1["deadlineDays"] == 12, "serviço: update do Engenheiro mantém preço")
 _, se = call("GET", "/api/services", token=ENG, expect=200)
 check(money_keys(se) == [], f"engenheiro: serviços sem valor {money_keys(se)[:3]}")
 _, sv = call("GET", f"/api/versions?entityName=Service&entityId={S1}", token=ENG, expect=200)
@@ -139,7 +160,8 @@ _, lst = call("GET", "/api/proposals", token=COM, expect=200)
 check(np["id"] not in [x["id"] for x in lst] and rev["id"] in [x["id"] for x in lst], "lista padrão só traz revisão atual")
 
 # 8. Etapa / status e linha do tempo
-call("PUT", f"/api/proposals/{rev['id']}/stage", {"stage": 3}, token=ENG, expect=200)
+call("PUT", f"/api/proposals/{rev['id']}/stage", {"stage": 3}, token=ENG, expect=400)  # execução só depois de aprovada
+call("PUT", f"/api/proposals/{rev['id']}/stage", {"stage": 2}, token=ENG, expect=200)
 _, ap = call("POST", f"/api/proposals/{rev['id']}/approve", {"clientId": CLIENT}, token=COM, expect=200)
 check([ev["type"] for ev in ap["events"]] == ["Revised", "StageChanged", "StatusChanged"], f"linha do tempo {[ev['type'] for ev in ap['events']]}")
 call("POST", f"/api/proposals/{rev['id']}/revisions", {"items": items}, token=COM, expect=400)
